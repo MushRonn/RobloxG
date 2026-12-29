@@ -53,6 +53,36 @@ bridge.OnInvoke = function(action: string, targetPlayer: Player?)
 			EventTokens = EconomyService.GetBalance(player, "EventTokens"),
 			TestHerbQty = InventoryService.GetItemQuantity(player, "TestHerb"),
 		}
+	elseif action == "InspectCreatures" then
+		local profile = PlayerSessionService.GetProfile(player)
+		if not profile then
+			return { Success = false, Error = "Player session is not active in Server VM." }
+		end
+
+		local creatures = {}
+		local creatureCount = 0
+		for uniqueId, creature in pairs(profile.OwnedCreatures) do
+			creatureCount += 1
+			creatures[uniqueId] = {
+				UniqueId = creature.UniqueId,
+				DefinitionId = creature.DefinitionId,
+				Level = creature.Level,
+				Experience = creature.Experience,
+				CreatedAt = creature.CreatedAt,
+			}
+		end
+
+		local companionSlots = {}
+		for slotIndex, uniqueId in pairs(profile.ActiveCompanionSlots) do
+			companionSlots[slotIndex] = uniqueId
+		end
+
+		return {
+			Success = true,
+			CreatureCount = creatureCount,
+			OwnedCreatures = creatures,
+			ActiveCompanionSlots = companionSlots,
+		}
 	elseif action == "RunSmokeTest" then
 		if not PlayerSessionService.IsSessionActive(player) then
 			return { Success = false, Error = "Player session is not active in Server VM." }
