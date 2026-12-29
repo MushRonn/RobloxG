@@ -13,6 +13,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local GameConfig = require(Config:WaitForChild("GameConfig"))
 local ProfileConfig = require(Config:WaitForChild("ProfileConfig"))
 local ProgressionConfig = require(Config:WaitForChild("ProgressionConfig"))
+local CreatureRegistry = require(Shared:WaitForChild("CreatureData"):WaitForChild("CreatureRegistry"))
 
 local ProfileSchema = {}
 
@@ -110,6 +111,11 @@ function ProfileSchema.ValidateProfile(data: any): Types.ValidationResult
 				end
 				if type(creature.DefinitionId) ~= "string" or creature.DefinitionId == "" then
 					table.insert(errors, string.format("Creature '%s' has invalid DefinitionId.", key))
+				elseif not CreatureRegistry.Exists(creature.DefinitionId) then
+					table.insert(
+						errors,
+						string.format("Creature '%s' references unknown DefinitionId '%s'.", key, creature.DefinitionId)
+					)
 				end
 				if not ProgressionConfig.IsValidLevel(creature.Level) then
 					table.insert(errors, string.format("Creature '%s' has invalid Level.", key))

@@ -26,6 +26,7 @@ ServiceManager.Register(require(ServicesFolder:WaitForChild("ConfigValidationSer
 ServiceManager.Register(require(ServicesFolder:WaitForChild("WorldService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("PlayerSessionService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("EconomyService")))
+ServiceManager.Register(require(ServicesFolder:WaitForChild("CreatureCollectionService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("InventoryService")))
 
 ServiceManager.InitAll()
