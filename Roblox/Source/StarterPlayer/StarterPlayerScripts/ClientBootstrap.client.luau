@@ -13,7 +13,9 @@ local Utilities = Shared:WaitForChild("Utilities")
 
 local GameConfig = require(Config:WaitForChild("GameConfig"))
 local Logger = require(Utilities:WaitForChild("Logger"))
+local RollController = require(script.Parent:WaitForChild("RollUI"):WaitForChild("RollController"))
 
 local SCOPE = "ClientBootstrap"
 
 Logger.Info(SCOPE, "Client initialized for %s (%s).", GameConfig.ProjectName, GameConfig.MilestoneVersion)
+RollController.Start()

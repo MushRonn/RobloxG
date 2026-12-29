@@ -17,6 +17,7 @@ local CreatureRoles = require(script.Parent:WaitForChild("CreatureRoles"))
 local ProgressionConfig = require(script.Parent:WaitForChild("ProgressionConfig"))
 local ProfileConfig = require(script.Parent:WaitForChild("ProfileConfig"))
 local RollConfig = require(script.Parent:WaitForChild("RollConfig"))
+local RarityVisualConfig = require(script.Parent:WaitForChild("RarityVisualConfig"))
 local CreatureRegistry = require(Shared:WaitForChild("CreatureData"):WaitForChild("CreatureRegistry"))
 
 local ConfigValidator = {}
@@ -35,6 +36,7 @@ local CONFIG_MODULES: { ValidatableConfig } = {
 	{ Name = "ProgressionConfig", Validate = ProgressionConfig.Validate },
 	{ Name = "ProfileConfig", Validate = ProfileConfig.Validate },
 	{ Name = "RollConfig", Validate = RollConfig.Validate },
+	{ Name = "RarityVisualConfig", Validate = RarityVisualConfig.Validate },
 	{ Name = "CreatureRegistry", Validate = CreatureRegistry.Validate },
 }
 
