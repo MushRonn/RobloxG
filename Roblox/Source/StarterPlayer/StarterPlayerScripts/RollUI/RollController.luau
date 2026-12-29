@@ -37,6 +37,8 @@ local isRunning = false
 local isRolling = false
 local activeRequestId: string? = nil
 local requestCounter = 0
+local onRollSuccessCallback: ((any) -> ())? = nil
+local onOpenCallback: (() -> ())? = nil
 
 local bonusRolls = 0
 local nextFreeRollAt = 0
@@ -159,6 +161,9 @@ local function onRollResult(result: any)
 	if result.Success then
 		presentRevealedCreature(result)
 		setStatusMessage(string.format("Obtained %s (%s)!", tostring(result.DisplayName), tostring(result.Rarity)), false)
+		if onRollSuccessCallback then
+			onRollSuccessCallback(result)
+		end
 	else
 		local code = tostring(result.ErrorCode or "INVALID_REQUEST")
 		local friendly = FRIENDLY_ERRORS[code] or "Roll could not be completed."
@@ -237,16 +242,14 @@ function RollController.Start()
 	table.insert(
 		connections,
 		handles.CloseButton.Activated:Connect(function()
-			handles.MainPanel.Visible = false
-			handles.ToggleOpenButton.Visible = true
+			RollController.SetVisible(false)
 		end)
 	)
 
 	table.insert(
 		connections,
 		handles.ToggleOpenButton.Activated:Connect(function()
-			handles.MainPanel.Visible = true
-			handles.ToggleOpenButton.Visible = false
+			RollController.SetVisible(true)
 		end)
 	)
 
@@ -281,6 +284,25 @@ function RollController.Start()
 			end
 		end
 	end)
+end
+
+function RollController.SetOnRollSuccess(callback: ((any) -> ())?)
+	onRollSuccessCallback = callback
+end
+
+function RollController.SetOnOpenCallback(callback: (() -> ())?)
+	onOpenCallback = callback
+end
+
+function RollController.SetVisible(visible: boolean)
+	if not ui then
+		return
+	end
+	if visible and onOpenCallback then
+		onOpenCallback()
+	end
+	ui.MainPanel.Visible = visible
+	ui.ToggleOpenButton.Visible = not visible
 end
 
 function RollController.Stop()
