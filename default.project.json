@@ -4,7 +4,18 @@
     "$className": "DataModel",
     "ReplicatedStorage": { "$path": "Roblox/Source/ReplicatedStorage" },
     "ServerScriptService": { "$path": "Roblox/Source/ServerScriptService" },
-    "ServerStorage": { "$path": "Roblox/Source/ServerStorage" },
+    "ServerStorage": {
+      "$path": "Roblox/Source/ServerStorage",
+      "Assets": {
+        "$className": "Folder",
+        "Creatures": {
+          "$className": "Folder",
+          "Mossling": {
+            "$path": "Assets/Creatures/Mossling/Mossling.rbxm"
+          }
+        }
+      }
+    },
     "StarterPlayer": { "$path": "Roblox/Source/StarterPlayer" },
     "StarterGui": { "$path": "Roblox/Source/StarterGui" },
     "Workspace": { "$path": "Roblox/Source/Workspace" }
