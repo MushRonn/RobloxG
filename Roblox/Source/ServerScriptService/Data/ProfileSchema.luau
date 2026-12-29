@@ -13,6 +13,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local GameConfig = require(Config:WaitForChild("GameConfig"))
 local ProfileConfig = require(Config:WaitForChild("ProfileConfig"))
 local ProgressionConfig = require(Config:WaitForChild("ProgressionConfig"))
+local RollConfig = require(Config:WaitForChild("RollConfig"))
 local CreatureRegistry = require(Shared:WaitForChild("CreatureData"):WaitForChild("CreatureRegistry"))
 
 local ProfileSchema = {}
@@ -42,6 +43,8 @@ function ProfileSchema.CreateDefault(userId: number, username: string, now: numb
 		Username = username,
 		Coins = 0,
 		EventTokens = 0,
+		NextFreeRollAt = 0,
+		BonusRolls = 0,
 		OwnedCreatures = {},
 		ActiveCompanionSlots = {},
 		Inventory = {},
@@ -95,6 +98,14 @@ function ProfileSchema.ValidateProfile(data: any): Types.ValidationResult
 
 	if not isFiniteNonNegativeInteger(data.EventTokens, ProfileConfig.MaxCurrencyBalance) then
 		table.insert(errors, "Invalid EventTokens balance.")
+	end
+
+	if not isFiniteNonNegativeInteger(data.NextFreeRollAt) then
+		table.insert(errors, "Invalid NextFreeRollAt timestamp.")
+	end
+
+	if not isFiniteNonNegativeInteger(data.BonusRolls, RollConfig.MaxBonusRolls) then
+		table.insert(errors, "Invalid BonusRolls balance.")
 	end
 
 	if type(data.OwnedCreatures) ~= "table" then
@@ -226,6 +237,14 @@ function ProfileSchema.MigrateIfNeeded(rawProfile: any): (boolean, Types.PlayerP
 
 	if version > ProfileConfig.CurrentSchemaVersion then
 		return false, nil, string.format("Profile SchemaVersion %d is newer than supported %d.", version, ProfileConfig.CurrentSchemaVersion)
+	end
+
+	-- Backfill roll fields for backward compatibility with pre-Task 005 profiles
+	if rawProfile.NextFreeRollAt == nil then
+		rawProfile.NextFreeRollAt = 0
+	end
+	if rawProfile.BonusRolls == nil then
+		rawProfile.BonusRolls = 0
 	end
 
 	-- Future migrations (e.g. v1 -> v2) will run sequentially here.

@@ -133,6 +133,8 @@ export type PlayerProfile = {
 	Username: string,
 	Coins: number,
 	EventTokens: number,
+	NextFreeRollAt: number,
+	BonusRolls: number,
 	OwnedCreatures: { [string]: CreatureInstance },
 	ActiveCompanionSlots: { string? },
 	Inventory: { [string]: InventoryEntry },
@@ -177,6 +179,25 @@ export type CreatureDefinition = {
 	ModelId: string,
 	IsStarter: boolean,
 	Tags: { string }?,
+}
+
+export type RollMode = "Free" | "Bonus"
+
+export type RollResult = {
+	Success: boolean,
+	RollMode: RollMode?,
+	ErrorCode: string?,
+	ErrorMessage: string?,
+	DefinitionId: string?,
+	DisplayName: string?,
+	Rarity: RarityTierId?,
+	PrimaryType: ElementTypeId?,
+	SecondaryType: ElementTypeId?,
+	UniqueId: string?,
+	Level: number?,
+	RemainingBonusRolls: number?,
+	NextFreeRollAt: number?,
+	RemainingCooldownSeconds: number?,
 }
 
 return {}
