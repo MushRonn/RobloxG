@@ -102,4 +102,58 @@ export type ServiceDefinition = {
 	Start: ((self: ServiceDefinition) -> ())?,
 }
 
+export type CurrencyId = "Coins" | "EventTokens"
+
+export type CreatureInstance = {
+	UniqueId: string,
+	DefinitionId: string,
+	Level: number,
+	Experience: number,
+	CreatedAt: number,
+}
+
+export type InventoryEntry = {
+	ItemId: string,
+	Quantity: number,
+}
+
+export type PlayerProgression = {
+	PlayerLevel: number,
+	TotalExperience: number,
+}
+
+export type PlayerSettings = {
+	MusicEnabled: boolean,
+	SfxEnabled: boolean,
+}
+
+export type PlayerProfile = {
+	SchemaVersion: number,
+	PlayerId: number,
+	Username: string,
+	Coins: number,
+	EventTokens: number,
+	OwnedCreatures: { [string]: CreatureInstance },
+	ActiveCompanionSlots: { string? },
+	Inventory: { [string]: InventoryEntry },
+	Progression: PlayerProgression,
+	Settings: PlayerSettings,
+	CreatedAt: number,
+	UpdatedAt: number,
+}
+
+export type SessionLockInfo = {
+	SessionId: string,
+	ServerId: string,
+	AcquiredAt: number,
+	LastHeartbeatAt: number,
+	ExpiresAt: number,
+}
+
+export type StoredProfileEnvelope = {
+	SchemaVersion: number,
+	Lock: SessionLockInfo?,
+	Profile: PlayerProfile,
+}
+
 return {}

@@ -25,6 +25,8 @@ Logger.Info(SCOPE, "Booting %s (%s)...", GameConfig.ProjectName, GameConfig.Mile
 ServiceManager.Register(require(ServicesFolder:WaitForChild("ConfigValidationService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("WorldService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("PlayerSessionService")))
+ServiceManager.Register(require(ServicesFolder:WaitForChild("EconomyService")))
+ServiceManager.Register(require(ServicesFolder:WaitForChild("InventoryService")))
 
 ServiceManager.InitAll()
 ServiceManager.StartAll()

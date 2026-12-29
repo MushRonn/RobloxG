@@ -15,6 +15,7 @@ local RarityTiers = require(script.Parent:WaitForChild("RarityTiers"))
 local CreatureStats = require(script.Parent:WaitForChild("CreatureStats"))
 local CreatureRoles = require(script.Parent:WaitForChild("CreatureRoles"))
 local ProgressionConfig = require(script.Parent:WaitForChild("ProgressionConfig"))
+local ProfileConfig = require(script.Parent:WaitForChild("ProfileConfig"))
 
 local ConfigValidator = {}
 
@@ -30,6 +31,7 @@ local CONFIG_MODULES: { ValidatableConfig } = {
 	{ Name = "CreatureStats", Validate = CreatureStats.Validate },
 	{ Name = "CreatureRoles", Validate = CreatureRoles.Validate },
 	{ Name = "ProgressionConfig", Validate = ProgressionConfig.Validate },
+	{ Name = "ProfileConfig", Validate = ProfileConfig.Validate },
 }
 
 function ConfigValidator.ValidateAll(): Types.ValidationResult
