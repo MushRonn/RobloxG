@@ -2,15 +2,20 @@
 --[[
 	SetupMosslingModel.server.luau
 	Safe, idempotent Roblox Studio Server Command Bar script to configure the imported
-	Workspace.Mossling model for companion movement, ViewportFrame previews, and rigging.
+	Workspace.Mossling model for future companion integration, ViewportFrame previews, and rigging.
 
-	Usage:
-	1. Open RobloxG in Roblox Studio (with Workspace.Mossling imported from Mossling.fbx).
-	2. Paste this script into the Server Command Bar (or execute it in Edit/Server mode).
-	3. Inspect the Output window for validation and summary logs.
+	Notes on Physics Preparation:
+	- No runtime companion movement system exists yet in Tasks 001-007.
+	- RootPart uses a compact core footprint (1.0 x 0.6 x 1.0 studs) seated at the model's
+	  ground-level base center rather than an oversized full-creature bounding box.
+	- RootPart is prepared with Anchored = true and CanCollide = false so the model stays
+	  stationary and never blocks players or snags terrain until a companion movement controller
+	  explicitly takes ownership (e.g. setting Anchored = false, CollisionGroup, or raycast grounding).
 ]]
 
 local Workspace = game:GetService("Workspace")
+
+local CORE_ROOT_SIZE = Vector3.new(1.0, 0.6, 1.0)
 
 local function findExistingWeld(rootPart: BasePart, meshPart: MeshPart, searchScope: Instance): WeldConstraint?
 	for _, desc in ipairs(searchScope:GetDescendants()) do
@@ -25,7 +30,7 @@ local function findExistingWeld(rootPart: BasePart, meshPart: MeshPart, searchSc
 	return nil
 end
 
-local function computeMeshPartsBoundingBox(meshParts: { MeshPart }, orientationRef: CFrame): (CFrame, Vector3)
+local function computeMeshPartsExtents(meshParts: { MeshPart }, orientationRef: CFrame): (CFrame, Vector3, number)
 	local minVec = Vector3.new(math.huge, math.huge, math.huge)
 	local maxVec = Vector3.new(-math.huge, -math.huge, -math.huge)
 	local invRef = orientationRef:Inverse()
@@ -52,10 +57,15 @@ local function computeMeshPartsBoundingBox(meshParts: { MeshPart }, orientationR
 		end
 	end
 
-	local localCenter = (minVec + maxVec) * 0.5
 	local size = maxVec - minVec
-	local worldCenterCF = orientationRef * CFrame.new(localCenter)
-	return worldCenterCF, size
+	-- Seat the compact core RootPart at the horizontal center and base (minY + half root height)
+	local rootLocalCenter = Vector3.new(
+		(minVec.X + maxVec.X) * 0.5,
+		minVec.Y + CORE_ROOT_SIZE.Y * 0.5,
+		(minVec.Z + maxVec.Z) * 0.5
+	)
+	local rootWorldCF = orientationRef * CFrame.new(rootLocalCenter)
+	return rootWorldCF, size, minVec.Y
 end
 
 local function runSetup(): boolean
@@ -95,9 +105,9 @@ local function runSetup(): boolean
 		return false
 	end
 
-	-- Compute bounding box from MeshParts (preserving imported position and orientation)
+	-- Compute compact base-centered RootPart CFrame from MeshParts (preserving imported position & orientation)
 	local orientationRef = mosslingRoot:GetPivot().Rotation
-	local boxCFrame, boxSize = computeMeshPartsBoundingBox(meshParts, orientationRef)
+	local rootTargetCF, fullBoundsSize = computeMeshPartsExtents(meshParts, orientationRef)
 
 	local rootPart: BasePart
 	local rootPartCreated = false
@@ -106,22 +116,22 @@ local function runSetup(): boolean
 	else
 		local newRoot = Instance.new("Part")
 		newRoot.Name = "RootPart"
-		newRoot.CFrame = boxCFrame
-		newRoot.Size = Vector3.new(
-			math.max(0.5, boxSize.X),
-			math.max(0.5, boxSize.Y),
-			math.max(0.5, boxSize.Z)
-		)
+		newRoot.CFrame = rootTargetCF
 		newRoot.Parent = mosslingRoot
 		rootPart = newRoot
 		rootPartCreated = true
 	end
 
-	-- Configure RootPart physical & visual properties
+	-- Apply compact core size and safe preparation physics (never oversized, never colliding with players)
+	rootPart.Size = Vector3.new(
+		math.min(CORE_ROOT_SIZE.X, math.max(0.5, fullBoundsSize.X * 0.65)),
+		math.min(CORE_ROOT_SIZE.Y, math.max(0.4, fullBoundsSize.Y * 0.35)),
+		math.min(CORE_ROOT_SIZE.Z, math.max(0.5, fullBoundsSize.Z * 0.65))
+	)
 	rootPart.Transparency = 1
 	rootPart.CastShadow = false
-	rootPart.Anchored = false
-	rootPart.CanCollide = true
+	rootPart.Anchored = true
+	rootPart.CanCollide = false
 	rootPart.CanTouch = false
 	rootPart.CanQuery = true
 	rootPart.Massless = false
@@ -159,7 +169,7 @@ local function runSetup(): boolean
 	end
 
 	print(string.format(
-		"[SetupMosslingModel] SUCCESS: MeshParts=%d | RootPart=%s (Size=%.2f, %.2f, %.2f) | WeldsCreated=%d | WeldsReused=%d | PrimaryPart=%s",
+		"[SetupMosslingModel] SUCCESS: MeshParts=%d | RootPart=%s (Size=%.2f, %.2f, %.2f, Anchored=true, CanCollide=false) | WeldsCreated=%d | WeldsReused=%d | PrimaryPart=%s",
 		#meshParts,
 		if rootPartCreated then "Created" else "Reused",
 		rootPart.Size.X,
