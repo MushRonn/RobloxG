@@ -23,18 +23,18 @@ local REQUIRED_WORKSPACE_FOLDERS = {
 	"EventLocations",
 }
 
-local function ensureFallbackFloor(worldFolder: Instance)
+local function ensureFallbackFloor(worldFolder: Instance): BasePart
 	local existingFloor = worldFolder:FindFirstChild("SpawnPlatform") or Workspace:FindFirstChild("Baseplate")
 	if existingFloor and existingFloor:IsA("BasePart") then
 		existingFloor.Anchored = true
 		existingFloor.CanCollide = true
-		return
+		return existingFloor
 	end
 
 	local platform = Instance.new("Part")
 	platform.Name = "SpawnPlatform"
 	platform.Size = Vector3.new(256, 4, 256)
-	platform.Position = Vector3.new(0, -2, 0) -- Top surface sits at Y = 0
+	platform.CFrame = CFrame.new(0, -2, 0) -- Top surface sits at Y = 0
 	platform.Anchored = true
 	platform.CanCollide = true
 	platform.Material = Enum.Material.SmoothPlastic
@@ -44,21 +44,29 @@ local function ensureFallbackFloor(worldFolder: Instance)
 	platform.Parent = worldFolder
 
 	Logger.Info(SCOPE, "Created anchored fallback SpawnPlatform in Workspace.World (top at Y=0).")
+	return platform
 end
 
-local function ensureSpawnLocation(worldFolder: Instance)
+local function ensureSpawnLocation(worldFolder: Instance, platform: BasePart)
+	local spawnSize = Vector3.new(2, 1, 2) -- Compact footprint keeps Roblox's built-in spawn centered
+	local topY = platform.Position.Y + (platform.Size.Y * 0.5)
+	local centeredCFrame = CFrame.new(platform.Position.X, topY + (spawnSize.Y * 0.5), platform.Position.Z)
+
 	local existingSpawn = Workspace:FindFirstChildWhichIsA("SpawnLocation", true)
 	if existingSpawn then
+		existingSpawn.Size = spawnSize
+		existingSpawn.CFrame = centeredCFrame
 		existingSpawn.Anchored = true
 		existingSpawn.CanCollide = true
 		existingSpawn.Neutral = true
+		existingSpawn.Duration = 0
 		return
 	end
 
 	local spawnLocation = Instance.new("SpawnLocation")
 	spawnLocation.Name = "DefaultSpawnLocation"
-	spawnLocation.Size = Vector3.new(12, 1, 12)
-	spawnLocation.Position = Vector3.new(0, 0.5, 0) -- Rests directly on top of Y = 0 platform
+	spawnLocation.Size = spawnSize
+	spawnLocation.CFrame = centeredCFrame
 	spawnLocation.Anchored = true
 	spawnLocation.CanCollide = true
 	spawnLocation.Neutral = true
@@ -68,7 +76,13 @@ local function ensureSpawnLocation(worldFolder: Instance)
 	spawnLocation.TopSurface = Enum.SurfaceType.Smooth
 	spawnLocation.Parent = worldFolder
 
-	Logger.Info(SCOPE, "Created anchored DefaultSpawnLocation in Workspace.World at (0, 0.5, 0).")
+	Logger.Info(
+		SCOPE,
+		"Created centered DefaultSpawnLocation at (%.2f, %.2f, %.2f).",
+		centeredCFrame.Position.X,
+		centeredCFrame.Position.Y,
+		centeredCFrame.Position.Z
+	)
 end
 
 function WorldService:Init()
@@ -83,10 +97,10 @@ function WorldService:Init()
 	end
 
 	local worldFolder = Workspace:WaitForChild("World")
-	ensureFallbackFloor(worldFolder)
-	ensureSpawnLocation(worldFolder)
+	local platform = ensureFallbackFloor(worldFolder)
+	ensureSpawnLocation(worldFolder, platform)
 
-	Logger.Info(SCOPE, "Workspace world containers and spawn safety verified.")
+	Logger.Info(SCOPE, "Workspace world containers and centered spawn verified.")
 end
 
 return WorldService
