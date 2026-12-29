@@ -274,11 +274,16 @@ function ProfileStore.SaveProfile(
 		abortStatus = nil
 		abortMessage = nil
 
-		if type(existing) == "table" and type(existing.Lock) == "table" then
-			local lockSession = existing.Lock.SessionId
-			if type(lockSession) == "string" and lockSession ~= sessionId then
+		if type(existing) == "table" then
+			if type(existing.Lock) ~= "table" then
 				abortStatus = "LOCK_LOST"
-				abortMessage = string.format("Session lock owned by '%s', cannot save for '%s'.", lockSession, sessionId)
+				abortMessage = string.format("Session lock missing for '%s'; refusing to overwrite.", sessionId)
+				return nil
+			end
+			local lockSession = existing.Lock.SessionId
+			if type(lockSession) ~= "string" or lockSession ~= sessionId then
+				abortStatus = "LOCK_LOST"
+				abortMessage = string.format("Session lock owned by '%s', cannot save for '%s'.", tostring(lockSession), sessionId)
 				return nil
 			end
 		end

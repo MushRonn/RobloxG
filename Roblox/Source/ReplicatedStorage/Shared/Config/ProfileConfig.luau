@@ -13,7 +13,7 @@ local TableUtil = require(Shared:WaitForChild("Utilities"):WaitForChild("TableUt
 
 local ProfileConfig = {
 	CurrentSchemaVersion = 1,
-	DataStoreName = "RobloxG_PlayerProfiles_v1",
+	DataStoreName = "RobloxG_TEST_PlayerProfiles_v1",
 	KeyPrefix = "Player_",
 
 	-- Session locking & autosave
