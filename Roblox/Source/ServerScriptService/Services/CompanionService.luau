@@ -494,7 +494,7 @@ function CompanionService.StepFollowForTest(dt: number)
 	stepFollowLoop(dt)
 end
 
-local function attachPlayerLifecycle(player: Player)
+local function connectCharacterAdded(player: Player)
 	local state = getOrCreatePlayerState(player)
 	if not state.CharacterConn then
 		state.CharacterConn = player.CharacterAdded:Connect(function()
@@ -505,6 +505,14 @@ local function attachPlayerLifecycle(player: Player)
 			end)
 		end)
 	end
+end
+
+function CompanionService.AttachCharacterLifecycleForTest(player: Player)
+	connectCharacterAdded(player)
+end
+
+local function attachPlayerLifecycle(player: Player)
+	connectCharacterAdded(player)
 
 	task.spawn(function()
 		local elapsed = 0

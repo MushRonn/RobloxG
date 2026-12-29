@@ -73,7 +73,14 @@ function Tests.RunAll(): (boolean, { string }, number)
 	testContainer.Name = "Task009_TestWorld"
 	testContainer.Parent = ServerStorage
 
-	local mockPlayerA = { UserId = 9901, Name = "CompTesterA", Parent = game, Character = nil } :: any
+	local charAddedEventA = Instance.new("BindableEvent")
+	local mockPlayerA = {
+		UserId = 9901,
+		Name = "CompTesterA",
+		Parent = game,
+		Character = nil,
+		CharacterAdded = charAddedEventA.Event,
+	} :: any
 	local mockPlayerB = { UserId = 9902, Name = "CompTesterB", Parent = game, Character = nil } :: any
 	local profileA = ProfileSchema.CreateDefault(9901, "CompTesterA", 1000)
 	local profileB = ProfileSchema.CreateDefault(9902, "CompTesterB", 1000)
@@ -200,6 +207,32 @@ function Tests.RunAll(): (boolean, { string }, number)
 			(respawnPos - hrpA.Position).Magnitude < 10.0 and CompanionService.GetSpawnedCount(mockPlayerA) == 3
 		)
 
+		-- Character Model exists but has no HumanoidRootPart and no PrimaryPart
+		local emptyChar = Instance.new("Model")
+		emptyChar.Name = "EmptyCharacter"
+		emptyChar.Parent = testContainer
+		mockPlayerA.Character = emptyChar
+		local posBeforeEmptyChar = all3[1].Model:GetPivot().Position
+		CompanionService.RepositionPlayerCompanions(mockPlayerA)
+		CompanionService.StepFollowForTest(0.05)
+		local posAfterEmptyChar = all3[1].Model:GetPivot().Position
+		check(
+			"Character without HumanoidRootPart or PrimaryPart causes no errors or unwanted movement",
+			(posAfterEmptyChar - posBeforeEmptyChar).Magnitude < 0.001 and CompanionService.GetSpawnedCount(mockPlayerA) == 3
+		)
+
+		-- Genuine CharacterAdded lifecycle test (automatic reposition without direct RepositionPlayerCompanions call)
+		CompanionService.AttachCharacterLifecycleForTest(mockPlayerA)
+		local newChar, newHrp = createMockCharacter(testContainer, Vector3.new(-60, 8, 95))
+		mockPlayerA.Character = newChar
+		charAddedEventA:Fire(newChar)
+		task.wait(0.05)
+		local autoRespawnPos = all3[1].Model:GetPivot().Position
+		check(
+			"CharacterAdded lifecycle automatically repositions existing companions",
+			(autoRespawnPos - newHrp.Position).Magnitude < 10.0 and CompanionService.GetSpawnedCount(mockPlayerA) == 3
+		)
+
 		-- Replacement cleanup
 		local oldModel = CompanionService.GetSpawnedCompanions(mockPlayerA)[1].Model
 		CreatureCollectionService.AssignCompanion(mockPlayerA, (m4 :: any).UniqueId, 1, true)
@@ -230,6 +263,7 @@ function Tests.RunAll(): (boolean, { string }, number)
 	CompanionService.ResetTestState()
 	CreatureCollectionService.SetCompanionSlotChangedListener(nil)
 	CreatureCollectionService.SetTestProfileResolver(nil)
+	charAddedEventA:Destroy()
 	testContainer:Destroy()
 
 	if not okRun then
