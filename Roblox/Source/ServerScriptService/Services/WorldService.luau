@@ -6,6 +6,7 @@
 	do not fall into the void on join or respawn.
 ]]
 
+local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -47,8 +48,10 @@ local function ensureFallbackFloor(worldFolder: Instance): BasePart
 	return platform
 end
 
-local function ensureSpawnLocation(worldFolder: Instance, platform: BasePart)
-	local spawnSize = Vector3.new(2, 1, 2) -- Compact footprint keeps Roblox's built-in spawn centered
+local activeSpawnLocation: SpawnLocation? = nil
+
+local function ensureSpawnLocation(worldFolder: Instance, platform: BasePart): SpawnLocation
+	local spawnSize = Vector3.new(12, 1, 12)
 	local topY = platform.Position.Y + (platform.Size.Y * 0.5)
 	local centeredCFrame = CFrame.new(platform.Position.X, topY + (spawnSize.Y * 0.5), platform.Position.Z)
 
@@ -60,7 +63,7 @@ local function ensureSpawnLocation(worldFolder: Instance, platform: BasePart)
 		existingSpawn.CanCollide = true
 		existingSpawn.Neutral = true
 		existingSpawn.Duration = 0
-		return
+		return existingSpawn
 	end
 
 	local spawnLocation = Instance.new("SpawnLocation")
@@ -78,11 +81,31 @@ local function ensureSpawnLocation(worldFolder: Instance, platform: BasePart)
 
 	Logger.Info(
 		SCOPE,
-		"Created centered DefaultSpawnLocation at (%.2f, %.2f, %.2f).",
+		"Created centered DefaultSpawnLocation (12x1x12) at (%.2f, %.2f, %.2f).",
 		centeredCFrame.Position.X,
 		centeredCFrame.Position.Y,
 		centeredCFrame.Position.Z
 	)
+	return spawnLocation
+end
+
+local function centerCharacterOnSpawn(character: Model)
+	local spawnLocation = activeSpawnLocation
+	if not spawnLocation then
+		return
+	end
+
+	local rootPart = character:WaitForChild("HumanoidRootPart", 5) :: BasePart?
+	if not rootPart then
+		return
+	end
+
+	task.defer(function()
+		if rootPart.Parent and spawnLocation.Parent then
+			local pos = rootPart.Position
+			rootPart.CFrame = CFrame.new(spawnLocation.Position.X, pos.Y, spawnLocation.Position.Z)
+		end
+	end)
 end
 
 function WorldService:Init()
@@ -98,9 +121,23 @@ function WorldService:Init()
 
 	local worldFolder = Workspace:WaitForChild("World")
 	local platform = ensureFallbackFloor(worldFolder)
-	ensureSpawnLocation(worldFolder, platform)
+	activeSpawnLocation = ensureSpawnLocation(worldFolder, platform)
 
 	Logger.Info(SCOPE, "Workspace world containers and centered spawn verified.")
+end
+
+function WorldService:Start()
+	local function hookPlayer(player: Player)
+		player.CharacterAdded:Connect(centerCharacterOnSpawn)
+		if player.Character then
+			centerCharacterOnSpawn(player.Character)
+		end
+	end
+
+	Players.PlayerAdded:Connect(hookPlayer)
+	for _, player in ipairs(Players:GetPlayers()) do
+		hookPlayer(player)
+	end
 end
 
 return WorldService
