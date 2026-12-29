@@ -1,24 +1,12 @@
-﻿{
+{
   "name": "RobloxG",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": {
-      "$path": "Roblox/Source/ReplicatedStorage"
-    },
-    "ServerScriptService": {
-      "$path": "Roblox/Source/ServerScriptService"
-    },
-    "ServerStorage": {
-      "$path": "Roblox/Source/ServerStorage"
-    },
-    "StarterPlayer": {
-      "$path": "Roblox/Source/StarterPlayer"
-    },
-    "StarterGui": {
-      "$path": "Roblox/Source/StarterGui"
-    },
-    "Workspace": {
-      "$path": "Roblox/Source/Workspace"
-    }
+    "ReplicatedStorage": { "$path": "Roblox/Source/ReplicatedStorage" },
+    "ServerScriptService": { "$path": "Roblox/Source/ServerScriptService" },
+    "ServerStorage": { "$path": "Roblox/Source/ServerStorage" },
+    "StarterPlayer": { "$path": "Roblox/Source/StarterPlayer" },
+    "StarterGui": { "$path": "Roblox/Source/StarterGui" },
+    "Workspace": { "$path": "Roblox/Source/Workspace" }
   }
 }
