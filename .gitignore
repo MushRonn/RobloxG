@@ -1,0 +1,11 @@
+# Roblox Studio exports and local-only files
+*.rbxl
+*.blend1
+*.blend2
+
+# Temporary and operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
