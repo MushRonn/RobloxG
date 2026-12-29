@@ -141,10 +141,10 @@ function Tests.RunAll(): (boolean, { string }, number)
 			check("Rolled creature added to collection", CreatureCollectionService.HasCreature(mockPlayer, freeRes.UniqueId))
 		end
 
-		local cdRes = RollService.Roll(mockPlayer, "Free", { NowOverride = 1015, RequestId = "req-2" })
+		local cdRes = RollService.Roll(mockPlayer, "Free", { NowOverride = 1001, RequestId = "req-2" })
 		check("Free roll during cooldown rejected", not cdRes.Success and cdRes.ErrorCode == "COOLDOWN_ACTIVE")
-		check("Remaining cooldown accurate", cdRes.RemainingCooldownSeconds == RollConfig.FreeRollCooldownSeconds - 15)
-		check("GetRemainingCooldown accurate", RollService.GetRemainingCooldown(mockPlayer, 1015) == RollConfig.FreeRollCooldownSeconds - 15)
+		check("Remaining cooldown accurate", cdRes.RemainingCooldownSeconds == RollConfig.FreeRollCooldownSeconds - 1)
+		check("GetRemainingCooldown accurate", RollService.GetRemainingCooldown(mockPlayer, 1001) == RollConfig.FreeRollCooldownSeconds - 1)
 
 		-- Simulate rejoin persistence: NextFreeRollAt is stored in mockProfile
 		check("Cooldown persisted in profile", mockProfile.NextFreeRollAt == 1000 + RollConfig.FreeRollCooldownSeconds)

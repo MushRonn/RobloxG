@@ -17,5 +17,14 @@ local RollController = require(script.Parent:WaitForChild("RollUI"):WaitForChild
 
 local SCOPE = "ClientBootstrap"
 
-Logger.Info(SCOPE, "Client initialized for %s (%s).", GameConfig.ProjectName, GameConfig.MilestoneVersion)
-RollController.Start()
+Logger.Info(SCOPE, "Client initialized for %s (%s). Starting RollController...", GameConfig.ProjectName, GameConfig.MilestoneVersion)
+
+local ok, err = xpcall(function()
+	RollController.Start()
+end, debug.traceback)
+
+if not ok then
+	Logger.Error(SCOPE, "RollController.Start() failed:\n%s", tostring(err))
+else
+	Logger.Info(SCOPE, "RollController started successfully.")
+end

@@ -22,11 +22,11 @@ local GameConfig = {
 	DefaultActiveCompanionSlots = 3,
 	MaxCreatureLevel = 100,
 
-	-- Free RNG roll settings (provisional, configurable)
+	-- Free RNG roll settings (provisional, configurable; 3s prototype cooldown)
 	Rolls = {
 		FreeRollsEnabled = true,
 		PaidLuckUpgradesAllowed = false,
-		ProvisionalCooldownSeconds = 60,
+		ProvisionalCooldownSeconds = 3,
 		MilestoneRewardsEnabled = true,
 	},
 
