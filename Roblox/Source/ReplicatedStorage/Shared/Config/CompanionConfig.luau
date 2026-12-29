@@ -80,6 +80,10 @@ function CompanionConfig.Validate(): Types.ValidationResult
 		table.insert(errors, "CompanionConfig.GroundRaycastDistance must be > 0.")
 	end
 
+	if CompanionConfig.FallbackVerticalFollowRate <= 0 then
+		table.insert(errors, "CompanionConfig.FallbackVerticalFollowRate must be > 0.")
+	end
+
 	for slot = 1, CompanionConfig.MaxActiveCompanions do
 		if typeof(CompanionConfig.SlotOffsets[slot]) ~= "Vector3" then
 			table.insert(errors, string.format("CompanionConfig.SlotOffsets[%d] must be a Vector3.", slot))

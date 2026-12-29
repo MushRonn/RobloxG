@@ -2,7 +2,8 @@
 --[[
 	Task009_CompanionServiceTests.luau
 	Unit & integration test suite for Task 009 (Companion Spawning & Following).
-	Uses isolated mock profiles and a temporary test folder; never mutates real DataStore records.
+	Uses isolated mock profiles, mock character rigs, and a temporary test folder;
+	never mutates real DataStore records or live Workspace.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +27,22 @@ local CreatureCollectionService = require(ServicesFolder:WaitForChild("CreatureC
 local CompanionService = require(ServicesFolder:WaitForChild("CompanionService"))
 
 local Tests = {}
+
+local function createMockCharacter(parent: Instance, position: Vector3): (Model, Part)
+	local charModel = Instance.new("Model")
+	charModel.Name = "MockCharacter"
+
+	local hrp = Instance.new("Part")
+	hrp.Name = "HumanoidRootPart"
+	hrp.Size = Vector3.new(2, 2, 1)
+	hrp.Anchored = true
+	hrp.CFrame = CFrame.new(position)
+	hrp.Parent = charModel
+
+	charModel.PrimaryPart = hrp
+	charModel.Parent = parent
+	return charModel, hrp
+end
 
 function Tests.RunAll(): (boolean, { string }, number)
 	local failures: { string } = {}
@@ -56,8 +73,8 @@ function Tests.RunAll(): (boolean, { string }, number)
 	testContainer.Name = "Task009_TestWorld"
 	testContainer.Parent = ServerStorage
 
-	local mockPlayerA = { UserId = 9901, Name = "CompTesterA", Parent = game } :: any
-	local mockPlayerB = { UserId = 9902, Name = "CompTesterB", Parent = game } :: any
+	local mockPlayerA = { UserId = 9901, Name = "CompTesterA", Parent = game, Character = nil } :: any
+	local mockPlayerB = { UserId = 9902, Name = "CompTesterB", Parent = game, Character = nil } :: any
 	local profileA = ProfileSchema.CreateDefault(9901, "CompTesterA", 1000)
 	local profileB = ProfileSchema.CreateDefault(9902, "CompTesterB", 1000)
 
@@ -86,25 +103,31 @@ function Tests.RunAll(): (boolean, { string }, number)
 		local okB1, b1 = CreatureCollectionService.AddCreature(mockPlayerB, "Mossling", { Level = 3 })
 		check("Seeded mock creatures", okM1 and okM2 and okM3 and okM4 and okDew and okB1)
 
-		-- 3. Unassigned slot cannot spawn
-		local emptyOk, _, emptyErr = CompanionService.SpawnSlot(mockPlayerA, 1)
-		check("Unassigned slot cannot spawn", not emptyOk and emptyErr == "SLOT_EMPTY")
+		-- Unassigned slot cannot spawn
+		local emptyOk, emptyModel, emptyErr = CompanionService.SpawnSlot(mockPlayerA, 1)
+		check("Unassigned slot cannot spawn", not emptyOk and emptyModel == nil and emptyErr == "SLOT_EMPTY")
 
-		-- 4. Unowned creature cannot spawn (corrupted slot test)
+		-- Corrupted/unowned slot: CreatureCollectionService.GetActiveCompanionSlots() intentionally filters
+		-- out unowned creature IDs, so CompanionService.SpawnSlot() sees an empty slot and returns SLOT_EMPTY.
 		profileA.ActiveCompanionSlots[1] = (b1 :: any).UniqueId
-		local unownedOk, _, unownedErr = CompanionService.SpawnSlot(mockPlayerA, 1)
-		check("Unowned creature cannot spawn", not unownedOk and unownedErr == "CREATURE_NOT_OWNED")
+		local unownedOk, unownedModel, unownedErr = CompanionService.SpawnSlot(mockPlayerA, 1)
+		check(
+			"Unowned/corrupted slot filtered by collection service returns SLOT_EMPTY",
+			not unownedOk and unownedModel == nil and unownedErr == "SLOT_EMPTY"
+		)
 		profileA.ActiveCompanionSlots[1] = nil
 
-		-- 2 & 8. Valid assignment spawns Mossling via listener
-		local assign1Ok = CreatureCollectionService.AssignCompanion(mockPlayerA, (m1 :: any).UniqueId, 1, false)
-		check("Assign Mossling to Slot 1 succeeds", assign1Ok and CompanionService.GetSpawnedCount(mockPlayerA) == 1)
+		-- Missing character handling without errors
+		local assignNoCharOk = CreatureCollectionService.AssignCompanion(mockPlayerA, (m1 :: any).UniqueId, 1, false)
+		check("Assign Mossling without Character succeeds safely", assignNoCharOk and CompanionService.GetSpawnedCount(mockPlayerA) == 1)
+		CompanionService.RepositionPlayerCompanions(mockPlayerA)
+		CompanionService.StepFollowForTest(0.05)
+		check("Missing character reposition and follow step do not error", CompanionService.GetSpawnedCount(mockPlayerA) == 1)
 
+		-- Model integrity after cloning & stored template unchanged
 		local spawnedA = CompanionService.GetSpawnedCompanions(mockPlayerA)
 		local slot1Record = spawnedA[1]
 		check("Slot 1 spawned record exists", slot1Record ~= nil and slot1Record.DefinitionId == "Mossling")
-
-		-- 14. Model integrity after cloning & stored template unchanged
 		if slot1Record then
 			local clonedMeshCount = 0
 			local clonedWeldCount = 0
@@ -126,45 +149,82 @@ function Tests.RunAll(): (boolean, { string }, number)
 			check("Stored template untouched", mosslingTemplate ~= nil and slot1Record.Model ~= mosslingTemplate)
 		end
 
-		-- 6. Duplicate spawning prevention
+		-- Duplicate spawning prevention
 		local dupOk, dupModel = CompanionService.SpawnSlot(mockPlayerA, 1)
 		check(
 			"Duplicate SpawnSlot reuses existing model",
 			dupOk and slot1Record ~= nil and dupModel == slot1Record.Model and CompanionService.GetSpawnedCount(mockPlayerA) == 1
 		)
 
-		-- 7. Three-slot support
+		-- Attach mock Character with HumanoidRootPart and test 3-slot formation positioning
+		local charA, hrpA = createMockCharacter(testContainer, Vector3.new(10, 5, 10))
+		mockPlayerA.Character = charA
 		CreatureCollectionService.AssignCompanion(mockPlayerA, (m2 :: any).UniqueId, 2, false)
 		CreatureCollectionService.AssignCompanion(mockPlayerA, (m3 :: any).UniqueId, 3, false)
+		CompanionService.RepositionPlayerCompanions(mockPlayerA)
 		check("Three-slot support spawns 3 companions", CompanionService.GetSpawnedCount(mockPlayerA) == 3)
 
-		-- 10. Replacement cleanup
+		local all3 = CompanionService.GetSpawnedCompanions(mockPlayerA)
+		local p1 = all3[1].Model:GetPivot().Position
+		local p2 = all3[2].Model:GetPivot().Position
+		local p3 = all3[3].Model:GetPivot().Position
+		local dist12 = (p1 - p2).Magnitude
+		local dist23 = (p2 - p3).Magnitude
+		local dist13 = (p1 - p3).Magnitude
+		check(
+			"Three companions occupy distinct non-overlapping formation positions",
+			dist12 >= 2.0 and dist23 >= 2.0 and dist13 >= 2.0
+		)
+		check(
+			"Companion Slot 1 positioned behind HumanoidRootPart at expected FollowDistance",
+			math.abs((p1 - hrpA.Position).Z - CompanionConfig.SlotOffsets[1].Z) < 0.5
+		)
+
+		-- Following movement test (move HumanoidRootPart and step follow loop)
+		local beforeFollowPos = all3[1].Model:GetPivot().Position
+		hrpA.CFrame = CFrame.new(Vector3.new(10, 5, 0)) -- moved 10 studs forward (-Z)
+		CompanionService.StepFollowForTest(0.05)
+		local afterFollowPos = all3[1].Model:GetPivot().Position
+		local movedDist = (afterFollowPos - beforeFollowPos).Magnitude
+		check(
+			"Follow loop moves companion toward player within speed clamp",
+			movedDist > 0.05 and movedDist <= (CompanionConfig.MovementSpeed * 0.05 + 0.25)
+		)
+
+		-- Respawn repositioning test (distant respawn location without duplicates)
+		hrpA.CFrame = CFrame.new(Vector3.new(120, 12, -80))
+		CompanionService.RepositionPlayerCompanions(mockPlayerA)
+		local respawnPos = all3[1].Model:GetPivot().Position
+		check(
+			"Respawn reposition moves companion near new character root without duplicates",
+			(respawnPos - hrpA.Position).Magnitude < 10.0 and CompanionService.GetSpawnedCount(mockPlayerA) == 3
+		)
+
+		-- Replacement cleanup
 		local oldModel = CompanionService.GetSpawnedCompanions(mockPlayerA)[1].Model
 		CreatureCollectionService.AssignCompanion(mockPlayerA, (m4 :: any).UniqueId, 1, true)
 		local newRecord = CompanionService.GetSpawnedCompanions(mockPlayerA)[1]
 		check("Replacement destroys old model and spawns new one", oldModel.Parent == nil and newRecord.UniqueId == (m4 :: any).UniqueId)
 
-		-- 9. Unassignment cleanup
+		-- Unassignment cleanup
 		CreatureCollectionService.UnassignCompanion(mockPlayerA, 2)
 		check("Unassignment removes model (count = 2)", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
 
-		-- 5. Missing template handling (Dewdrop has no model)
+		-- Missing template handling (Dewdrop has no model)
 		CreatureCollectionService.AssignCompanion(mockPlayerA, (dew :: any).UniqueId, 2, false)
 		check("Missing template skips visual spawn without crashing", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
 		check("Missing template preserves assignment in profile", profileA.ActiveCompanionSlots[2] == (dew :: any).UniqueId)
 
-		-- 11. Player respawn handling (no duplicates)
-		CompanionService.RepositionPlayerCompanions(mockPlayerA)
-		check("Respawn reposition preserves count without duplicates", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
-
-		-- 13. Multiple-player isolation
+		-- Multiple-player isolation & Player removal cleanup
 		CreatureCollectionService.AssignCompanion(mockPlayerB, (b1 :: any).UniqueId, 1, false)
 		check("Player B spawns independently", CompanionService.GetSpawnedCount(mockPlayerB) == 1)
 
-		-- 12. Player removal cleanup
 		CompanionService.CleanupPlayer(mockPlayerA)
-		check("CleanupPlayer removes all models for Player A", CompanionService.GetSpawnedCount(mockPlayerA) == 0)
-		check("CleanupPlayer A does not affect Player B", CompanionService.GetSpawnedCount(mockPlayerB) == 1)
+		local activeFolder = testContainer:FindFirstChild(CompanionConfig.RuntimeWorkspaceFolderName)
+		local playerAFolder = if activeFolder then activeFolder:FindFirstChild("Player_9901") else nil
+		local playerBFolder = if activeFolder then activeFolder:FindFirstChild("Player_9902") else nil
+		check("CleanupPlayer removes all models and Player_9901 folder", CompanionService.GetSpawnedCount(mockPlayerA) == 0 and playerAFolder == nil)
+		check("CleanupPlayer A leaves Player B folder and companion intact", CompanionService.GetSpawnedCount(mockPlayerB) == 1 and playerBFolder ~= nil)
 	end)
 
 	CompanionService.ResetTestState()

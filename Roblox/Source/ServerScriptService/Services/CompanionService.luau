@@ -156,14 +156,15 @@ local function getCharacterRootPart(player: Player): BasePart?
 	return character.PrimaryPart
 end
 
-local function computeFormationTargetCFrame(player: Player, slot: number, rootHalfHeight: number): CFrame?
+local function computeFormationTargetCFrame(player: Player, slot: number, rootHalfHeight: number): (CFrame?, boolean)
 	local hrp = getCharacterRootPart(player)
 	if not hrp then
-		return nil
+		return nil, false
 	end
 
 	local offset = CompanionConfig.GetSlotOffset(slot)
 	local targetPos = hrp.CFrame:PointToWorldSpace(offset)
+	local hasGroundHit = false
 
 	-- Grounding raycast (only when running in Workspace)
 	if not testWorldParent then
@@ -180,9 +181,13 @@ local function computeFormationTargetCFrame(player: Player, slot: number, rootHa
 		local result = Workspace:Raycast(rayOrigin, rayDir, params)
 		if result then
 			targetPos = Vector3.new(targetPos.X, result.Position.Y + rootHalfHeight, targetPos.Z)
+			hasGroundHit = true
 		else
 			targetPos = Vector3.new(targetPos.X, hrp.Position.Y - 2.0 + rootHalfHeight, targetPos.Z)
 		end
+	else
+		-- In isolated test containers, follow character vertical baseline with rootHalfHeight
+		targetPos = Vector3.new(targetPos.X, hrp.Position.Y - 2.0 + rootHalfHeight, targetPos.Z)
 	end
 
 	local lookDir = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
@@ -192,7 +197,7 @@ local function computeFormationTargetCFrame(player: Player, slot: number, rootHa
 		lookDir = lookDir.Unit
 	end
 
-	return CFrame.lookAt(targetPos, targetPos + lookDir)
+	return CFrame.lookAt(targetPos, targetPos + lookDir), hasGroundHit
 end
 
 local function getOrCreatePlayerState(player: Player): PlayerCompanionState
@@ -439,6 +444,7 @@ end
 
 local function stepFollowLoop(dt: number)
 	local posAlpha = 1 - math.exp(-CompanionConfig.FollowResponsiveness * dt)
+	local vertFallbackAlpha = 1 - math.exp(-CompanionConfig.FallbackVerticalFollowRate * dt)
 	local rotAlpha = 1 - math.exp(-CompanionConfig.TurnResponsiveness * dt)
 	local maxStep = CompanionConfig.MovementSpeed * dt
 
@@ -448,7 +454,7 @@ local function stepFollowLoop(dt: number)
 			for slot = 1, CompanionConfig.MaxActiveCompanions do
 				local record = state.Slots[slot]
 				if record and record.Model.Parent then
-					local targetCF = computeFormationTargetCFrame(player, slot, record.RootHalfHeight)
+					local targetCF, hasGroundHit = computeFormationTargetCFrame(player, slot, record.RootHalfHeight)
 					if targetCF then
 						local currentCF = record.Model:GetPivot()
 						local delta = targetCF.Position - currentCF.Position
@@ -457,7 +463,12 @@ local function stepFollowLoop(dt: number)
 						if dist > CompanionConfig.TeleportThreshold then
 							record.Model:PivotTo(targetCF)
 						elseif dist > CompanionConfig.IdleStopThreshold then
-							local nextPos = currentCF.Position:Lerp(targetCF.Position, posAlpha)
+							local nextX = currentCF.Position.X + (targetCF.Position.X - currentCF.Position.X) * posAlpha
+							local nextZ = currentCF.Position.Z + (targetCF.Position.Z - currentCF.Position.Z) * posAlpha
+							local yAlpha = if hasGroundHit then posAlpha else vertFallbackAlpha
+							local nextY = currentCF.Position.Y + (targetCF.Position.Y - currentCF.Position.Y) * yAlpha
+
+							local nextPos = Vector3.new(nextX, nextY, nextZ)
 							local moveVec = nextPos - currentCF.Position
 							local horizVec = Vector3.new(moveVec.X, 0, moveVec.Z)
 							if horizVec.Magnitude > maxStep then
@@ -477,6 +488,10 @@ local function stepFollowLoop(dt: number)
 			end
 		end
 	end
+end
+
+function CompanionService.StepFollowForTest(dt: number)
+	stepFollowLoop(dt)
 end
 
 local function attachPlayerLifecycle(player: Player)
