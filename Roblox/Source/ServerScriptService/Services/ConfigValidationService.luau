@@ -17,6 +17,7 @@ local RarityTiers = require(Config:WaitForChild("RarityTiers"))
 local CreatureStats = require(Config:WaitForChild("CreatureStats"))
 local CreatureRoles = require(Config:WaitForChild("CreatureRoles"))
 local GameConfig = require(Config:WaitForChild("GameConfig"))
+local CreatureRegistry = require(Shared:WaitForChild("CreatureData"):WaitForChild("CreatureRegistry"))
 local Logger = require(Utilities:WaitForChild("Logger"))
 
 local ConfigValidationService = {
@@ -34,11 +35,12 @@ function ConfigValidationService:Init()
 
 	Logger.Info(
 		SCOPE,
-		"Validated configs: %d ElementTypes, %d RarityTiers, %d CreatureStats, %d CreatureRoles, MaxLevel=%d, Companions=%d.",
+		"Validated configs: %d ElementTypes, %d RarityTiers, %d CreatureStats, %d CreatureRoles, %d Creatures, MaxLevel=%d, Companions=%d.",
 		ElementTypes.Count(),
 		RarityTiers.Count(),
 		CreatureStats.Count(),
 		CreatureRoles.Count(),
+		CreatureRegistry.Count(),
 		GameConfig.MaxCreatureLevel,
 		GameConfig.DefaultActiveCompanionSlots
 	)

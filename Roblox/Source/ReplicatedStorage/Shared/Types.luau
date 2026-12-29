@@ -156,4 +156,27 @@ export type StoredProfileEnvelope = {
 	Profile: PlayerProfile,
 }
 
+export type CreatureBaseStats = {
+	HP: number,
+	Attack: number,
+	Defense: number,
+	SpecialAttack: number,
+	SpecialDefense: number,
+	Speed: number,
+}
+
+export type CreatureDefinition = {
+	Id: string,
+	DisplayName: string,
+	Description: string,
+	PrimaryType: ElementTypeId,
+	SecondaryType: ElementTypeId?,
+	Rarity: RarityTierId,
+	Role: CreatureRoleId,
+	BaseStats: CreatureBaseStats,
+	ModelId: string,
+	IsStarter: boolean,
+	Tags: { string }?,
+}
+
 return {}
