@@ -38,6 +38,7 @@ local CreatureCollectionService = {
 
 local SCOPE = "CreatureCollectionService"
 local testProfileResolver: ((Player) -> Types.PlayerProfile?)? = nil
+local slotChangedListener: ((Player, number, string?) -> ())? = nil
 
 local function resolveProfile(player: Player): Types.PlayerProfile?
 	if testProfileResolver then
@@ -54,6 +55,10 @@ end
 
 function CreatureCollectionService.SetTestProfileResolver(resolver: ((Player) -> Types.PlayerProfile?)?)
 	testProfileResolver = resolver
+end
+
+function CreatureCollectionService.SetCompanionSlotChangedListener(listener: ((Player, number, string?) -> ())?)
+	slotChangedListener = listener
 end
 
 local function isNonEmptyString(value: any): boolean
@@ -350,6 +355,10 @@ function CreatureCollectionService.AssignCompanion(
 	profile.ActiveCompanionSlots[slot] = uniqueId
 	markDirty(player)
 
+	if slotChangedListener then
+		slotChangedListener(player, slot, uniqueId)
+	end
+
 	Logger.Debug(SCOPE, "Assigned companion '%s' to slot %d for %s (%d).", uniqueId, slot, player.Name, player.UserId)
 	return true, nil
 end
@@ -367,6 +376,9 @@ function CreatureCollectionService.UnassignCompanion(player: Player, slot: numbe
 	if profile.ActiveCompanionSlots[slot] ~= nil then
 		profile.ActiveCompanionSlots[slot] = nil
 		markDirty(player)
+		if slotChangedListener then
+			slotChangedListener(player, slot, nil)
+		end
 		Logger.Debug(SCOPE, "Unassigned companion slot %d for %s (%d).", slot, player.Name, player.UserId)
 	end
 

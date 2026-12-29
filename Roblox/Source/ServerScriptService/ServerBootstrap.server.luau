@@ -31,6 +31,7 @@ ServiceManager.Register(require(ServicesFolder:WaitForChild("InventoryService"))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("RollService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("RollNetworkService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("CollectionNetworkService")))
+ServiceManager.Register(require(ServicesFolder:WaitForChild("CompanionService")))
 
 ServiceManager.InitAll()
 ServiceManager.StartAll()

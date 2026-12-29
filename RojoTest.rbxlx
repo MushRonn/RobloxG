@@ -18,6 +18,107 @@
         </Properties>
         <Item class="ModuleScript" referent="4">
           <Properties>
+            <string name="Name">CompanionConfig</string>
+            <string name="Source"><![CDATA[--!strict
+--[[
+	CompanionConfig.luau
+	Configurable parameters for server-authoritative companion spawning,
+	formation spacing, follow smoothing, and ground-snapping.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Types = require(Shared:WaitForChild("Types"))
+local TableUtil = require(Shared:WaitForChild("Utilities"):WaitForChild("TableUtil"))
+local GameConfig = require(script.Parent:WaitForChild("GameConfig"))
+
+local CompanionConfig = {
+	-- Slot & asset hierarchy
+	MaxActiveCompanions = GameConfig.DefaultActiveCompanionSlots,
+	AssetFolderPath = { "Assets", "Creatures" },
+	RuntimeWorkspaceFolderName = "ActiveCompanions",
+
+	-- Formation & follow geometry (in studs, relative to player HumanoidRootPart)
+	FollowDistance = 4.5,
+	FormationSpacing = 3.2,
+	SlotOffsets = {
+		[1] = Vector3.new(0, 0, 4.5),
+		[2] = Vector3.new(-3.2, 0, 5.8),
+		[3] = Vector3.new(3.2, 0, 5.8),
+	},
+
+	-- Movement smoothing & responsiveness
+	FollowResponsiveness = 7.0,
+	TurnResponsiveness = 8.0,
+	MovementSpeed = 24.0,
+	TeleportThreshold = 45.0,
+	IdleStopThreshold = 0.15,
+
+	-- Server update & grounding
+	UpdateIntervalSeconds = 0.05,
+	GroundRaycastHeightOffset = 6.0,
+	GroundRaycastDistance = 24.0,
+	FallbackVerticalFollowRate = 8.0,
+
+	-- Session restore polling
+	SessionReadyPollInterval = 0.25,
+	SessionReadyMaxWaitSeconds = 15.0,
+}
+
+function CompanionConfig.GetSlotOffset(slot: number): Vector3
+	local offset = CompanionConfig.SlotOffsets[slot]
+	if offset then
+		return offset
+	end
+	return Vector3.new(0, 0, CompanionConfig.FollowDistance)
+end
+
+function CompanionConfig.Validate(): Types.ValidationResult
+	local errors: { string } = {}
+
+	if CompanionConfig.MaxActiveCompanions ~= GameConfig.DefaultActiveCompanionSlots then
+		table.insert(errors, "CompanionConfig.MaxActiveCompanions must match GameConfig.DefaultActiveCompanionSlots.")
+	end
+
+	if CompanionConfig.FollowDistance <= 0 then
+		table.insert(errors, "CompanionConfig.FollowDistance must be > 0.")
+	end
+
+	if CompanionConfig.FormationSpacing <= 0 then
+		table.insert(errors, "CompanionConfig.FormationSpacing must be > 0.")
+	end
+
+	if CompanionConfig.MovementSpeed <= 0 then
+		table.insert(errors, "CompanionConfig.MovementSpeed must be > 0.")
+	end
+
+	if CompanionConfig.UpdateIntervalSeconds <= 0 then
+		table.insert(errors, "CompanionConfig.UpdateIntervalSeconds must be > 0.")
+	end
+
+	if CompanionConfig.GroundRaycastDistance <= 0 then
+		table.insert(errors, "CompanionConfig.GroundRaycastDistance must be > 0.")
+	end
+
+	for slot = 1, CompanionConfig.MaxActiveCompanions do
+		if typeof(CompanionConfig.SlotOffsets[slot]) ~= "Vector3" then
+			table.insert(errors, string.format("CompanionConfig.SlotOffsets[%d] must be a Vector3.", slot))
+		end
+	end
+
+	return {
+		Success = #errors == 0,
+		Errors = errors,
+	}
+end
+
+return TableUtil.DeepFreeze(CompanionConfig)
+]]></string>
+          </Properties>
+        </Item>
+        <Item class="ModuleScript" referent="5">
+          <Properties>
             <string name="Name">ConfigValidator</string>
             <string name="Source"><![CDATA[--!strict
 --[[
@@ -39,6 +140,7 @@ local ProgressionConfig = require(script.Parent:WaitForChild("ProgressionConfig"
 local ProfileConfig = require(script.Parent:WaitForChild("ProfileConfig"))
 local RollConfig = require(script.Parent:WaitForChild("RollConfig"))
 local RarityVisualConfig = require(script.Parent:WaitForChild("RarityVisualConfig"))
+local CompanionConfig = require(script.Parent:WaitForChild("CompanionConfig"))
 local CreatureRegistry = require(Shared:WaitForChild("CreatureData"):WaitForChild("CreatureRegistry"))
 
 local ConfigValidator = {}
@@ -58,6 +160,7 @@ local CONFIG_MODULES: { ValidatableConfig } = {
 	{ Name = "ProfileConfig", Validate = ProfileConfig.Validate },
 	{ Name = "RollConfig", Validate = RollConfig.Validate },
 	{ Name = "RarityVisualConfig", Validate = RarityVisualConfig.Validate },
+	{ Name = "CompanionConfig", Validate = CompanionConfig.Validate },
 	{ Name = "CreatureRegistry", Validate = CreatureRegistry.Validate },
 }
 
@@ -85,7 +188,7 @@ return table.freeze(ConfigValidator)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="5">
+        <Item class="ModuleScript" referent="6">
           <Properties>
             <string name="Name">CreatureRoles</string>
             <string name="Source"><![CDATA[--!strict
@@ -216,7 +319,7 @@ return TableUtil.DeepFreeze(CreatureRoles)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="6">
+        <Item class="ModuleScript" referent="7">
           <Properties>
             <string name="Name">CreatureStats</string>
             <string name="Source"><![CDATA[--!strict
@@ -356,7 +459,7 @@ return TableUtil.DeepFreeze(CreatureStats)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="7">
+        <Item class="ModuleScript" referent="8">
           <Properties>
             <string name="Name">ElementTypes</string>
             <string name="Source"><![CDATA[--!strict
@@ -467,7 +570,7 @@ return TableUtil.DeepFreeze(ElementTypes)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="8">
+        <Item class="ModuleScript" referent="9">
           <Properties>
             <string name="Name">GameConfig</string>
             <string name="Source"><![CDATA[--!strict
@@ -560,7 +663,7 @@ return TableUtil.DeepFreeze(GameConfig)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="9">
+        <Item class="ModuleScript" referent="10">
           <Properties>
             <string name="Name">ProfileConfig</string>
             <string name="Source"><![CDATA[--!strict
@@ -635,7 +738,7 @@ return TableUtil.DeepFreeze(ProfileConfig)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="10">
+        <Item class="ModuleScript" referent="11">
           <Properties>
             <string name="Name">ProgressionConfig</string>
             <string name="Source"><![CDATA[--!strict
@@ -760,7 +863,7 @@ return TableUtil.DeepFreeze(ProgressionConfig)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="11">
+        <Item class="ModuleScript" referent="12">
           <Properties>
             <string name="Name">RarityTiers</string>
             <string name="Source"><![CDATA[--!strict
@@ -872,7 +975,7 @@ return TableUtil.DeepFreeze(RarityTiers)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="12">
+        <Item class="ModuleScript" referent="13">
           <Properties>
             <string name="Name">RarityVisualConfig</string>
             <string name="Source"><![CDATA[--!strict
@@ -1012,7 +1115,7 @@ return TableUtil.DeepFreeze(RarityVisualConfig)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="13">
+        <Item class="ModuleScript" referent="14">
           <Properties>
             <string name="Name">RollConfig</string>
             <string name="Source"><![CDATA[--!strict
@@ -1151,11 +1254,11 @@ return TableUtil.DeepFreeze(RollConfig)
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="14">
+      <Item class="Folder" referent="15">
         <Properties>
           <string name="Name">CreatureData</string>
         </Properties>
-        <Item class="ModuleScript" referent="15">
+        <Item class="ModuleScript" referent="16">
           <Properties>
             <string name="Name">CreatureDefinitions</string>
             <string name="Source"><![CDATA[--!strict
@@ -1439,7 +1542,7 @@ return TableUtil.DeepFreeze(DEFINITIONS)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="16">
+        <Item class="ModuleScript" referent="17">
           <Properties>
             <string name="Name">CreatureRegistry</string>
             <string name="Source"><![CDATA[--!strict
@@ -1557,7 +1660,7 @@ return table.freeze(CreatureRegistry)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="17">
+        <Item class="ModuleScript" referent="18">
           <Properties>
             <string name="Name">CreatureTypes</string>
             <string name="Source"><![CDATA[--!strict
@@ -1584,7 +1687,7 @@ return {}
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="18">
+        <Item class="ModuleScript" referent="19">
           <Properties>
             <string name="Name">CreatureValidator</string>
             <string name="Source"><![CDATA[--!strict
@@ -1757,21 +1860,21 @@ return table.freeze(CreatureValidator)
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="19">
+      <Item class="Folder" referent="20">
         <Properties>
           <string name="Name">ItemData</string>
         </Properties>
       </Item>
-      <Item class="Folder" referent="20">
+      <Item class="Folder" referent="21">
         <Properties>
           <string name="Name">MoveData</string>
         </Properties>
       </Item>
-      <Item class="Folder" referent="21">
+      <Item class="Folder" referent="22">
         <Properties>
           <string name="Name">Network</string>
         </Properties>
-        <Item class="ModuleScript" referent="22">
+        <Item class="ModuleScript" referent="23">
           <Properties>
             <string name="Name">RemoteNames</string>
             <string name="Source"><![CDATA[--!strict
@@ -1795,7 +1898,7 @@ return RemoteNames
           </Properties>
         </Item>
       </Item>
-      <Item class="ModuleScript" referent="23">
+      <Item class="ModuleScript" referent="24">
         <Properties>
           <string name="Name">Types</string>
           <string name="Source"><![CDATA[--!strict
@@ -2004,11 +2107,11 @@ return {}
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Folder" referent="24">
+      <Item class="Folder" referent="25">
         <Properties>
           <string name="Name">Utilities</string>
         </Properties>
-        <Item class="ModuleScript" referent="25">
+        <Item class="ModuleScript" referent="26">
           <Properties>
             <string name="Name">CollectionQueryUtil</string>
             <string name="Source"><![CDATA[--!strict
@@ -2213,7 +2316,7 @@ return CollectionQueryUtil
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="26">
+        <Item class="ModuleScript" referent="27">
           <Properties>
             <string name="Name">Logger</string>
             <string name="Source"><![CDATA[--!strict
@@ -2263,7 +2366,7 @@ return table.freeze(Logger)
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="27">
+        <Item class="ModuleScript" referent="28">
           <Properties>
             <string name="Name">TableUtil</string>
             <string name="Source"><![CDATA[--!strict
@@ -2312,15 +2415,15 @@ return table.freeze(TableUtil)
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="28">
+  <Item class="ServerScriptService" referent="29">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="29">
+    <Item class="Folder" referent="30">
       <Properties>
         <string name="Name">Core</string>
       </Properties>
-      <Item class="ModuleScript" referent="30">
+      <Item class="ModuleScript" referent="31">
         <Properties>
           <string name="Name">ServiceManager</string>
           <string name="Source"><![CDATA[--!strict
@@ -2428,11 +2531,11 @@ return ServiceManager
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="31">
+    <Item class="Folder" referent="32">
       <Properties>
         <string name="Name">Data</string>
       </Properties>
-      <Item class="ModuleScript" referent="32">
+      <Item class="ModuleScript" referent="33">
         <Properties>
           <string name="Name">ProfileSchema</string>
           <string name="Source"><![CDATA[--!strict
@@ -2697,7 +2800,7 @@ return table.freeze(ProfileSchema)
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="33">
+      <Item class="ModuleScript" referent="34">
         <Properties>
           <string name="Name">ProfileStore</string>
           <string name="Source"><![CDATA[--!strict
@@ -3043,7 +3146,7 @@ return ProfileStore
         </Properties>
       </Item>
     </Item>
-    <Item class="Script" referent="34">
+    <Item class="Script" referent="35">
       <Properties>
         <string name="Name">ServerBootstrap</string>
         <token name="RunContext">0</token>
@@ -3080,6 +3183,7 @@ ServiceManager.Register(require(ServicesFolder:WaitForChild("InventoryService"))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("RollService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("RollNetworkService")))
 ServiceManager.Register(require(ServicesFolder:WaitForChild("CollectionNetworkService")))
+ServiceManager.Register(require(ServicesFolder:WaitForChild("CompanionService")))
 
 ServiceManager.InitAll()
 ServiceManager.StartAll()
@@ -3089,11 +3193,11 @@ Logger.Info(SCOPE, "Server bootstrap complete in %.2f ms.", bootElapsedMs)
 ]]></string>
       </Properties>
     </Item>
-    <Item class="Folder" referent="35">
+    <Item class="Folder" referent="36">
       <Properties>
         <string name="Name">Services</string>
       </Properties>
-      <Item class="ModuleScript" referent="36">
+      <Item class="ModuleScript" referent="37">
         <Properties>
           <string name="Name">CollectionNetworkService</string>
           <string name="Source"><![CDATA[--!strict
@@ -3493,7 +3597,565 @@ return CollectionNetworkService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="37">
+      <Item class="ModuleScript" referent="38">
+        <Properties>
+          <string name="Name">CompanionService</string>
+          <string name="Source"><![CDATA[--!strict
+--[[
+	CompanionService.luau
+	Server-authoritative companion spawning, lifecycle management, and smooth formation following.
+	- Reads assigned slots exclusively from CreatureCollectionService.
+	- Clones validated creature templates from ServerStorage/Assets/Creatures/<DefinitionId>.
+	- Never creates placeholder geometry for creatures without models.
+	- Drives all active companions from a single throttled Heartbeat update loop.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local CreatureData = Shared:WaitForChild("CreatureData")
+local Utilities = Shared:WaitForChild("Utilities")
+
+local CompanionConfig = require(Config:WaitForChild("CompanionConfig"))
+local CreatureRegistry = require(CreatureData:WaitForChild("CreatureRegistry"))
+local Logger = require(Utilities:WaitForChild("Logger"))
+
+local ServicesFolder = ServerScriptService:WaitForChild("Services")
+local PlayerSessionService = require(ServicesFolder:WaitForChild("PlayerSessionService"))
+local CreatureCollectionService = require(ServicesFolder:WaitForChild("CreatureCollectionService"))
+
+export type SpawnedCompanionRecord = {
+	Slot: number,
+	UniqueId: string,
+	DefinitionId: string,
+	Model: Model,
+	RootPart: BasePart,
+	RootHalfHeight: number,
+}
+
+type PlayerCompanionState = {
+	Player: Player,
+	Folder: Folder,
+	Slots: { [number]: SpawnedCompanionRecord? },
+	CharacterConn: RBXScriptConnection?,
+}
+
+local CompanionService = {
+	Name = "CompanionService",
+}
+
+local SCOPE = "CompanionService"
+
+local playerStates: { [number]: PlayerCompanionState } = {}
+local serviceConnections: { RBXScriptConnection } = {}
+local heartbeatConn: RBXScriptConnection? = nil
+local heartbeatAccumulator = 0
+local missingTemplateWarned: { [string]: boolean } = {}
+
+local testWorldParent: Instance? = nil
+local testTemplateResolver: ((string) -> Model?)? = nil
+
+function CompanionService.SetTestWorldParent(parent: Instance?)
+	testWorldParent = parent
+end
+
+function CompanionService.SetTestTemplateResolver(resolver: ((string) -> Model?)?)
+	testTemplateResolver = resolver
+end
+
+local function getWorldRoot(): Folder
+	if testWorldParent then
+		local existing = testWorldParent:FindFirstChild(CompanionConfig.RuntimeWorkspaceFolderName)
+		if existing and existing:IsA("Folder") then
+			return existing
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = CompanionConfig.RuntimeWorkspaceFolderName
+		folder.Parent = testWorldParent
+		return folder
+	end
+
+	local existing = Workspace:FindFirstChild(CompanionConfig.RuntimeWorkspaceFolderName)
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+
+	local folder = Instance.new("Folder")
+	folder.Name = CompanionConfig.RuntimeWorkspaceFolderName
+	folder.Parent = Workspace
+	return folder
+end
+
+local function resolveTemplate(definitionId: string): Model?
+	if testTemplateResolver then
+		return testTemplateResolver(definitionId)
+	end
+
+	local current: Instance = ServerStorage
+	for _, folderName in ipairs(CompanionConfig.AssetFolderPath) do
+		local nextFolder = current:FindFirstChild(folderName)
+		if not nextFolder then
+			return nil
+		end
+		current = nextFolder
+	end
+
+	local template = current:FindFirstChild(definitionId)
+	if template and template:IsA("Model") then
+		return template
+	end
+	return nil
+end
+
+local function resolveRootPart(model: Model): BasePart?
+	if model.PrimaryPart and model.PrimaryPart:IsA("BasePart") then
+		return model.PrimaryPart
+	end
+	local found = model:FindFirstChild("RootPart", true)
+	if found and found:IsA("BasePart") then
+		model.PrimaryPart = found
+		return found
+	end
+	return nil
+end
+
+local function configureClonedAssembly(clone: Model, rootPart: BasePart)
+	for _, desc in ipairs(clone:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			if desc == rootPart then
+				desc.Anchored = true
+				desc.CanCollide = false
+				desc.CanTouch = false
+				desc.CanQuery = true
+				desc.Massless = false
+				desc.Transparency = 1
+				desc.CastShadow = false
+			else
+				desc.Anchored = false
+				desc.CanCollide = false
+				desc.CanTouch = false
+				desc.Massless = true
+			end
+		end
+	end
+end
+
+local function getCharacterRootPart(player: Player): BasePart?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if hrp and hrp:IsA("BasePart") then
+		return hrp
+	end
+	return character.PrimaryPart
+end
+
+local function computeFormationTargetCFrame(player: Player, slot: number, rootHalfHeight: number): CFrame?
+	local hrp = getCharacterRootPart(player)
+	if not hrp then
+		return nil
+	end
+
+	local offset = CompanionConfig.GetSlotOffset(slot)
+	local targetPos = hrp.CFrame:PointToWorldSpace(offset)
+
+	-- Grounding raycast (only when running in Workspace)
+	if not testWorldParent then
+		local rayOrigin = Vector3.new(targetPos.X, hrp.Position.Y + CompanionConfig.GroundRaycastHeightOffset, targetPos.Z)
+		local rayDir = Vector3.new(0, -CompanionConfig.GroundRaycastDistance, 0)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local filterList: { Instance } = { getWorldRoot() }
+		if player.Character then
+			table.insert(filterList, player.Character)
+		end
+		params.FilterDescendantsInstances = filterList
+
+		local result = Workspace:Raycast(rayOrigin, rayDir, params)
+		if result then
+			targetPos = Vector3.new(targetPos.X, result.Position.Y + rootHalfHeight, targetPos.Z)
+		else
+			targetPos = Vector3.new(targetPos.X, hrp.Position.Y - 2.0 + rootHalfHeight, targetPos.Z)
+		end
+	end
+
+	local lookDir = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
+	if lookDir.Magnitude < 0.01 then
+		lookDir = Vector3.new(0, 0, -1)
+	else
+		lookDir = lookDir.Unit
+	end
+
+	return CFrame.lookAt(targetPos, targetPos + lookDir)
+end
+
+local function getOrCreatePlayerState(player: Player): PlayerCompanionState
+	local userId = player.UserId
+	local state = playerStates[userId]
+	if state then
+		return state
+	end
+
+	local worldRoot = getWorldRoot()
+	local folderName = string.format("Player_%d", userId)
+	local existingFolder = worldRoot:FindFirstChild(folderName)
+	local folder: Folder
+	if existingFolder and existingFolder:IsA("Folder") then
+		folder = existingFolder
+	else
+		folder = Instance.new("Folder")
+		folder.Name = folderName
+		folder.Parent = worldRoot
+	end
+
+	local newState: PlayerCompanionState = {
+		Player = player,
+		Folder = folder,
+		Slots = {},
+		CharacterConn = nil,
+	}
+	playerStates[userId] = newState
+	return newState
+end
+
+function CompanionService.DespawnSlot(player: Player, slot: number): boolean
+	local state = playerStates[player.UserId]
+	if not state then
+		return false
+	end
+
+	local record = state.Slots[slot]
+	if record then
+		if record.Model.Parent then
+			record.Model:Destroy()
+		end
+		state.Slots[slot] = nil
+		return true
+	end
+
+	return false
+end
+
+function CompanionService.SpawnSlot(player: Player, slot: number): (boolean, Model?, string?)
+	if type(slot) ~= "number" or slot < 1 or slot > CompanionConfig.MaxActiveCompanions or slot ~= math.floor(slot) then
+		return false, nil, "INVALID_SLOT"
+	end
+
+	local activeSlots = CreatureCollectionService.GetActiveCompanionSlots(player)
+	if not activeSlots then
+		return false, nil, "SESSION_INACTIVE"
+	end
+
+	local uniqueId = activeSlots[slot]
+	if type(uniqueId) ~= "string" then
+		CompanionService.DespawnSlot(player, slot)
+		return false, nil, "SLOT_EMPTY"
+	end
+
+	local instance = CreatureCollectionService.GetCreatureByUniqueId(player, uniqueId)
+	if not instance then
+		CompanionService.DespawnSlot(player, slot)
+		return false, nil, "CREATURE_NOT_OWNED"
+	end
+
+	local def = CreatureRegistry.GetById(instance.DefinitionId)
+	if not def then
+		CompanionService.DespawnSlot(player, slot)
+		return false, nil, "INVALID_DEFINITION"
+	end
+
+	local state = getOrCreatePlayerState(player)
+
+	-- Prevent duplicate spawning if the exact same UniqueId is already active in this slot
+	local existing = state.Slots[slot]
+	if existing and existing.UniqueId == uniqueId and existing.Model.Parent == state.Folder then
+		return true, existing.Model, nil
+	end
+
+	-- Ensure same UniqueId is not duplicated in another slot
+	for otherSlot = 1, CompanionConfig.MaxActiveCompanions do
+		if otherSlot ~= slot then
+			local otherRecord = state.Slots[otherSlot]
+			if otherRecord and otherRecord.UniqueId == uniqueId then
+				CompanionService.DespawnSlot(player, otherSlot)
+			end
+		end
+	end
+
+	-- Clean up previous model in this slot (replacement)
+	if existing then
+		CompanionService.DespawnSlot(player, slot)
+	end
+
+	local template = resolveTemplate(def.Id)
+	if not template then
+		if not missingTemplateWarned[def.Id] then
+			missingTemplateWarned[def.Id] = true
+			Logger.Warn(SCOPE, "Missing model template for '%s'; skipping visual spawn (assignment preserved).", def.Id)
+		end
+		return false, nil, "MISSING_TEMPLATE"
+	end
+
+	local clone = template:Clone()
+	clone.Name = string.format("Slot_%d_%s", slot, def.Id)
+
+	local rootPart = resolveRootPart(clone)
+	if not rootPart then
+		clone:Destroy()
+		Logger.Warn(SCOPE, "Template '%s' has no valid RootPart/PrimaryPart; cannot spawn.", def.Id)
+		return false, nil, "INVALID_TEMPLATE"
+	end
+
+	configureClonedAssembly(clone, rootPart)
+	local rootHalfHeight = rootPart.Size.Y * 0.5
+
+	local initialCF = computeFormationTargetCFrame(player, slot, rootHalfHeight)
+	if initialCF then
+		clone:PivotTo(initialCF)
+	end
+
+	clone.Parent = state.Folder
+
+	state.Slots[slot] = {
+		Slot = slot,
+		UniqueId = uniqueId,
+		DefinitionId = def.Id,
+		Model = clone,
+		RootPart = rootPart,
+		RootHalfHeight = rootHalfHeight,
+	}
+
+	Logger.Debug(SCOPE, "Spawned companion '%s' (UniqueId=%s) in Slot %d for %s (%d).", def.Id, uniqueId, slot, player.Name, player.UserId)
+	return true, clone, nil
+end
+
+function CompanionService.RefreshSlot(player: Player, slot: number)
+	local activeSlots = CreatureCollectionService.GetActiveCompanionSlots(player)
+	if not activeSlots or activeSlots[slot] == nil then
+		CompanionService.DespawnSlot(player, slot)
+		return
+	end
+	CompanionService.SpawnSlot(player, slot)
+end
+
+function CompanionService.RestorePlayerCompanions(player: Player)
+	local activeSlots = CreatureCollectionService.GetActiveCompanionSlots(player)
+	if not activeSlots then
+		return
+	end
+
+	for slot = 1, CompanionConfig.MaxActiveCompanions do
+		if activeSlots[slot] ~= nil then
+			CompanionService.SpawnSlot(player, slot)
+		else
+			CompanionService.DespawnSlot(player, slot)
+		end
+	end
+end
+
+function CompanionService.RepositionPlayerCompanions(player: Player)
+	local state = playerStates[player.UserId]
+	if not state then
+		CompanionService.RestorePlayerCompanions(player)
+		return
+	end
+
+	for slot = 1, CompanionConfig.MaxActiveCompanions do
+		local record = state.Slots[slot]
+		if record and record.Model.Parent then
+			local targetCF = computeFormationTargetCFrame(player, slot, record.RootHalfHeight)
+			if targetCF then
+				record.Model:PivotTo(targetCF)
+			end
+		end
+	end
+end
+
+function CompanionService.CleanupPlayer(player: Player)
+	local state = playerStates[player.UserId]
+	if not state then
+		return
+	end
+
+	if state.CharacterConn then
+		state.CharacterConn:Disconnect()
+		state.CharacterConn = nil
+	end
+
+	for slot = 1, CompanionConfig.MaxActiveCompanions do
+		CompanionService.DespawnSlot(player, slot)
+	end
+
+	if state.Folder.Parent then
+		state.Folder:Destroy()
+	end
+
+	playerStates[player.UserId] = nil
+	Logger.Debug(SCOPE, "Cleaned up companions for %s (%d).", player.Name, player.UserId)
+end
+
+function CompanionService.GetSpawnedCompanions(player: Player): { [number]: SpawnedCompanionRecord }
+	local state = playerStates[player.UserId]
+	if not state then
+		return {}
+	end
+	local copy: { [number]: SpawnedCompanionRecord } = {}
+	for slot, record in pairs(state.Slots) do
+		if record and record.Model.Parent then
+			copy[slot] = record
+		end
+	end
+	return copy
+end
+
+function CompanionService.GetSpawnedCount(player: Player): number
+	local count = 0
+	for _ in pairs(CompanionService.GetSpawnedCompanions(player)) do
+		count += 1
+	end
+	return count
+end
+
+function CompanionService.ResetTestState()
+	for _, state in pairs(playerStates) do
+		if state.CharacterConn then
+			state.CharacterConn:Disconnect()
+		end
+		if state.Folder.Parent then
+			state.Folder:Destroy()
+		end
+	end
+	table.clear(playerStates)
+	table.clear(missingTemplateWarned)
+	testWorldParent = nil
+	testTemplateResolver = nil
+end
+
+local function stepFollowLoop(dt: number)
+	local posAlpha = 1 - math.exp(-CompanionConfig.FollowResponsiveness * dt)
+	local rotAlpha = 1 - math.exp(-CompanionConfig.TurnResponsiveness * dt)
+	local maxStep = CompanionConfig.MovementSpeed * dt
+
+	for _, state in pairs(playerStates) do
+		local player = state.Player
+		if player.Parent ~= nil then
+			for slot = 1, CompanionConfig.MaxActiveCompanions do
+				local record = state.Slots[slot]
+				if record and record.Model.Parent then
+					local targetCF = computeFormationTargetCFrame(player, slot, record.RootHalfHeight)
+					if targetCF then
+						local currentCF = record.Model:GetPivot()
+						local delta = targetCF.Position - currentCF.Position
+						local dist = delta.Magnitude
+
+						if dist > CompanionConfig.TeleportThreshold then
+							record.Model:PivotTo(targetCF)
+						elseif dist > CompanionConfig.IdleStopThreshold then
+							local nextPos = currentCF.Position:Lerp(targetCF.Position, posAlpha)
+							local moveVec = nextPos - currentCF.Position
+							local horizVec = Vector3.new(moveVec.X, 0, moveVec.Z)
+							if horizVec.Magnitude > maxStep then
+								local clampedHoriz = horizVec.Unit * maxStep
+								nextPos = Vector3.new(
+									currentCF.Position.X + clampedHoriz.X,
+									nextPos.Y,
+									currentCF.Position.Z + clampedHoriz.Z
+								)
+							end
+
+							local nextRot = currentCF.Rotation:Lerp(targetCF.Rotation, rotAlpha)
+							record.Model:PivotTo(CFrame.new(nextPos) * nextRot)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+local function attachPlayerLifecycle(player: Player)
+	local state = getOrCreatePlayerState(player)
+	if not state.CharacterConn then
+		state.CharacterConn = player.CharacterAdded:Connect(function()
+			task.defer(function()
+				if player.Parent ~= nil then
+					CompanionService.RepositionPlayerCompanions(player)
+				end
+			end)
+		end)
+	end
+
+	task.spawn(function()
+		local elapsed = 0
+		while player.Parent ~= nil and not PlayerSessionService.IsSessionActive(player) do
+			if elapsed >= CompanionConfig.SessionReadyMaxWaitSeconds then
+				return
+			end
+			task.wait(CompanionConfig.SessionReadyPollInterval)
+			elapsed += CompanionConfig.SessionReadyPollInterval
+		end
+
+		if player.Parent ~= nil and PlayerSessionService.IsSessionActive(player) then
+			CompanionService.RestorePlayerCompanions(player)
+		end
+	end)
+end
+
+function CompanionService:Init()
+	getWorldRoot()
+	CreatureCollectionService.SetCompanionSlotChangedListener(function(player: Player, slot: number)
+		CompanionService.RefreshSlot(player, slot)
+	end)
+	Logger.Info(SCOPE, "CompanionService initialized (maxSlots=%d).", CompanionConfig.MaxActiveCompanions)
+end
+
+function CompanionService:Start()
+	table.insert(
+		serviceConnections,
+		Players.PlayerAdded:Connect(function(player: Player)
+			attachPlayerLifecycle(player)
+		end)
+	)
+
+	table.insert(
+		serviceConnections,
+		Players.PlayerRemoving:Connect(function(player: Player)
+			CompanionService.CleanupPlayer(player)
+		end)
+	)
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		attachPlayerLifecycle(player)
+	end
+
+	if not heartbeatConn then
+		heartbeatConn = RunService.Heartbeat:Connect(function(dt: number)
+			heartbeatAccumulator += dt
+			if heartbeatAccumulator < CompanionConfig.UpdateIntervalSeconds then
+				return
+			end
+			local stepDt = heartbeatAccumulator
+			heartbeatAccumulator = 0
+			stepFollowLoop(stepDt)
+		end)
+	end
+
+	Logger.Info(SCOPE, "CompanionService started.")
+end
+
+return CompanionService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="39">
         <Properties>
           <string name="Name">ConfigValidationService</string>
           <string name="Source"><![CDATA[--!strict
@@ -3548,7 +4210,7 @@ return ConfigValidationService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="38">
+      <Item class="ModuleScript" referent="40">
         <Properties>
           <string name="Name">CreatureCollectionService</string>
           <string name="Source"><![CDATA[--!strict
@@ -3591,6 +4253,7 @@ local CreatureCollectionService = {
 
 local SCOPE = "CreatureCollectionService"
 local testProfileResolver: ((Player) -> Types.PlayerProfile?)? = nil
+local slotChangedListener: ((Player, number, string?) -> ())? = nil
 
 local function resolveProfile(player: Player): Types.PlayerProfile?
 	if testProfileResolver then
@@ -3607,6 +4270,10 @@ end
 
 function CreatureCollectionService.SetTestProfileResolver(resolver: ((Player) -> Types.PlayerProfile?)?)
 	testProfileResolver = resolver
+end
+
+function CreatureCollectionService.SetCompanionSlotChangedListener(listener: ((Player, number, string?) -> ())?)
+	slotChangedListener = listener
 end
 
 local function isNonEmptyString(value: any): boolean
@@ -3903,6 +4570,10 @@ function CreatureCollectionService.AssignCompanion(
 	profile.ActiveCompanionSlots[slot] = uniqueId
 	markDirty(player)
 
+	if slotChangedListener then
+		slotChangedListener(player, slot, uniqueId)
+	end
+
 	Logger.Debug(SCOPE, "Assigned companion '%s' to slot %d for %s (%d).", uniqueId, slot, player.Name, player.UserId)
 	return true, nil
 end
@@ -3920,6 +4591,9 @@ function CreatureCollectionService.UnassignCompanion(player: Player, slot: numbe
 	if profile.ActiveCompanionSlots[slot] ~= nil then
 		profile.ActiveCompanionSlots[slot] = nil
 		markDirty(player)
+		if slotChangedListener then
+			slotChangedListener(player, slot, nil)
+		end
 		Logger.Debug(SCOPE, "Unassigned companion slot %d for %s (%d).", slot, player.Name, player.UserId)
 	end
 
@@ -3939,7 +4613,7 @@ return CreatureCollectionService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="39">
+      <Item class="ModuleScript" referent="41">
         <Properties>
           <string name="Name">EconomyService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4104,7 +4778,7 @@ return EconomyService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="40">
+      <Item class="ModuleScript" referent="42">
         <Properties>
           <string name="Name">InventoryService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4311,7 +4985,7 @@ return InventoryService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="41">
+      <Item class="ModuleScript" referent="43">
         <Properties>
           <string name="Name">PlayerSessionService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4621,7 +5295,7 @@ return PlayerSessionService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="42">
+      <Item class="ModuleScript" referent="44">
         <Properties>
           <string name="Name">RollNetworkService</string>
           <string name="Source"><![CDATA[--!strict
@@ -4791,7 +5465,7 @@ return RollNetworkService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="43">
+      <Item class="ModuleScript" referent="45">
         <Properties>
           <string name="Name">RollService</string>
           <string name="Source"><![CDATA[--!strict
@@ -5268,7 +5942,7 @@ return RollService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="44">
+      <Item class="ModuleScript" referent="46">
         <Properties>
           <string name="Name">WorldService</string>
           <string name="Source"><![CDATA[--!strict
@@ -5418,11 +6092,11 @@ return WorldService
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="45">
+    <Item class="Folder" referent="47">
       <Properties>
         <string name="Name">Testing</string>
       </Properties>
-      <Item class="Script" referent="46">
+      <Item class="Script" referent="48">
         <Properties>
           <string name="Name">LiveTestBridge</string>
           <token name="RunContext">0</token>
@@ -5542,25 +6216,25 @@ end
       </Item>
     </Item>
   </Item>
-  <Item class="ServerStorage" referent="47">
+  <Item class="ServerStorage" referent="49">
     <Properties>
       <string name="Name">ServerStorage</string>
     </Properties>
-    <Item class="Folder" referent="48">
+    <Item class="Folder" referent="50">
       <Properties>
         <string name="Name">CreatureModels</string>
       </Properties>
     </Item>
-    <Item class="Folder" referent="49">
+    <Item class="Folder" referent="51">
       <Properties>
         <string name="Name">PrivateAssets</string>
       </Properties>
     </Item>
-    <Item class="Folder" referent="50">
+    <Item class="Folder" referent="52">
       <Properties>
         <string name="Name">Tests</string>
       </Properties>
-      <Item class="ModuleScript" referent="51">
+      <Item class="ModuleScript" referent="53">
         <Properties>
           <string name="Name">Task002_DataFoundationTests</string>
           <string name="Source"><![CDATA[--!strict
@@ -5728,7 +6402,7 @@ return Tests
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="52">
+      <Item class="ModuleScript" referent="54">
         <Properties>
           <string name="Name">Task003_CreatureDatabaseTests</string>
           <string name="Source"><![CDATA[--!strict
@@ -5892,7 +6566,7 @@ return Tests
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="53">
+      <Item class="ModuleScript" referent="55">
         <Properties>
           <string name="Name">Task004_CreatureCollectionTests</string>
           <string name="Source"><![CDATA[--!strict
@@ -6076,7 +6750,7 @@ return Tests
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="54">
+      <Item class="ModuleScript" referent="56">
         <Properties>
           <string name="Name">Task005_RollSystemTests</string>
           <string name="Source"><![CDATA[--!strict
@@ -6340,7 +7014,7 @@ return Tests
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="55">
+      <Item class="ModuleScript" referent="57">
         <Properties>
           <string name="Name">Task006_RollUITests</string>
           <string name="Source"><![CDATA[--!strict
@@ -6468,7 +7142,7 @@ return Tests
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="56">
+      <Item class="ModuleScript" referent="58">
         <Properties>
           <string name="Name">Task007_CreatureCollectionUITests</string>
           <string name="Source"><![CDATA[--!strict
@@ -6783,21 +7457,214 @@ return Tests
 ]]></string>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="59">
+        <Properties>
+          <string name="Name">Task009_CompanionServiceTests</string>
+          <string name="Source"><![CDATA[--!strict
+--[[
+	Task009_CompanionServiceTests.luau
+	Unit & integration test suite for Task 009 (Companion Spawning & Following).
+	Uses isolated mock profiles and a temporary test folder; never mutates real DataStore records.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local CreatureData = Shared:WaitForChild("CreatureData")
+
+local GameConfig = require(Config:WaitForChild("GameConfig"))
+local ProfileConfig = require(Config:WaitForChild("ProfileConfig"))
+local CompanionConfig = require(Config:WaitForChild("CompanionConfig"))
+local CreatureRegistry = require(CreatureData:WaitForChild("CreatureRegistry"))
+
+local DataFolder = ServerScriptService:WaitForChild("Data")
+local ServicesFolder = ServerScriptService:WaitForChild("Services")
+
+local ProfileSchema = require(DataFolder:WaitForChild("ProfileSchema"))
+local CreatureCollectionService = require(ServicesFolder:WaitForChild("CreatureCollectionService"))
+local CompanionService = require(ServicesFolder:WaitForChild("CompanionService"))
+
+local Tests = {}
+
+function Tests.RunAll(): (boolean, { string }, number)
+	local failures: { string } = {}
+	local passedCount = 0
+
+	local function check(name: string, condition: boolean, detail: string?)
+		if condition then
+			passedCount += 1
+		else
+			table.insert(failures, string.format("[FAIL] %s: %s", name, detail or "assertion failed"))
+		end
+	end
+
+	-- 1. Service & config initialization + Task 008 asset presence
+	check("CompanionService.Name is CompanionService", CompanionService.Name == "CompanionService")
+	check("CompanionConfig.Validate succeeds", CompanionConfig.Validate().Success)
+	check("DataStore name unchanged", ProfileConfig.DataStoreName == "RobloxG_TEST_PlayerProfiles_v1")
+	check("Three companion slots invariant", GameConfig.DefaultActiveCompanionSlots == 3)
+	check("CreatureRegistry populated", CreatureRegistry.Count() >= 20)
+
+	local assetsFolder = ServerStorage:FindFirstChild("Assets")
+	local creaturesFolder = if assetsFolder then assetsFolder:FindFirstChild("Creatures") else nil
+	local mosslingTemplate = if creaturesFolder then creaturesFolder:FindFirstChild("Mossling") else nil
+	check("Mossling template exists in ServerStorage/Assets/Creatures/Mossling", mosslingTemplate ~= nil and mosslingTemplate:IsA("Model"))
+
+	-- Isolated test world container & mock players
+	local testContainer = Instance.new("Folder")
+	testContainer.Name = "Task009_TestWorld"
+	testContainer.Parent = ServerStorage
+
+	local mockPlayerA = { UserId = 9901, Name = "CompTesterA", Parent = game } :: any
+	local mockPlayerB = { UserId = 9902, Name = "CompTesterB", Parent = game } :: any
+	local profileA = ProfileSchema.CreateDefault(9901, "CompTesterA", 1000)
+	local profileB = ProfileSchema.CreateDefault(9902, "CompTesterB", 1000)
+
+	CreatureCollectionService.SetTestProfileResolver(function(p: Player)
+		if p == mockPlayerA then
+			return profileA
+		elseif p == mockPlayerB then
+			return profileB
+		end
+		return nil
+	end)
+
+	CompanionService.ResetTestState()
+	CompanionService.SetTestWorldParent(testContainer)
+	CreatureCollectionService.SetCompanionSlotChangedListener(function(player: Player, slot: number)
+		CompanionService.RefreshSlot(player, slot)
+	end)
+
+	local okRun, errRun = pcall(function()
+		-- Seed creatures
+		local okM1, m1 = CreatureCollectionService.AddCreature(mockPlayerA, "Mossling", { Level = 5 })
+		local okM2, m2 = CreatureCollectionService.AddCreature(mockPlayerA, "Mossling", { Level = 8 })
+		local okM3, m3 = CreatureCollectionService.AddCreature(mockPlayerA, "Mossling", { Level = 12 })
+		local okM4, m4 = CreatureCollectionService.AddCreature(mockPlayerA, "Mossling", { Level = 15 })
+		local okDew, dew = CreatureCollectionService.AddCreature(mockPlayerA, "Dewdrop", { Level = 4 })
+		local okB1, b1 = CreatureCollectionService.AddCreature(mockPlayerB, "Mossling", { Level = 3 })
+		check("Seeded mock creatures", okM1 and okM2 and okM3 and okM4 and okDew and okB1)
+
+		-- 3. Unassigned slot cannot spawn
+		local emptyOk, _, emptyErr = CompanionService.SpawnSlot(mockPlayerA, 1)
+		check("Unassigned slot cannot spawn", not emptyOk and emptyErr == "SLOT_EMPTY")
+
+		-- 4. Unowned creature cannot spawn (corrupted slot test)
+		profileA.ActiveCompanionSlots[1] = (b1 :: any).UniqueId
+		local unownedOk, _, unownedErr = CompanionService.SpawnSlot(mockPlayerA, 1)
+		check("Unowned creature cannot spawn", not unownedOk and unownedErr == "CREATURE_NOT_OWNED")
+		profileA.ActiveCompanionSlots[1] = nil
+
+		-- 2 & 8. Valid assignment spawns Mossling via listener
+		local assign1Ok = CreatureCollectionService.AssignCompanion(mockPlayerA, (m1 :: any).UniqueId, 1, false)
+		check("Assign Mossling to Slot 1 succeeds", assign1Ok and CompanionService.GetSpawnedCount(mockPlayerA) == 1)
+
+		local spawnedA = CompanionService.GetSpawnedCompanions(mockPlayerA)
+		local slot1Record = spawnedA[1]
+		check("Slot 1 spawned record exists", slot1Record ~= nil and slot1Record.DefinitionId == "Mossling")
+
+		-- 14. Model integrity after cloning & stored template unchanged
+		if slot1Record then
+			local clonedMeshCount = 0
+			local clonedWeldCount = 0
+			local allMeshesValid = true
+			for _, desc in ipairs(slot1Record.Model:GetDescendants()) do
+				if desc:IsA("MeshPart") then
+					clonedMeshCount += 1
+					if desc.Anchored ~= false or desc.CanCollide ~= false or desc.Massless ~= true then
+						allMeshesValid = false
+					end
+				elseif desc:IsA("WeldConstraint") then
+					clonedWeldCount += 1
+				end
+			end
+			check("Cloned Mossling preserves 18 MeshParts", clonedMeshCount == 18)
+			check("Cloned Mossling preserves 18 WeldConstraints", clonedWeldCount == 18)
+			check("Cloned MeshParts non-colliding & massless", allMeshesValid)
+			check("Cloned RootPart anchored & non-colliding", slot1Record.RootPart.Anchored and not slot1Record.RootPart.CanCollide)
+			check("Stored template untouched", mosslingTemplate ~= nil and slot1Record.Model ~= mosslingTemplate)
+		end
+
+		-- 6. Duplicate spawning prevention
+		local dupOk, dupModel = CompanionService.SpawnSlot(mockPlayerA, 1)
+		check(
+			"Duplicate SpawnSlot reuses existing model",
+			dupOk and slot1Record ~= nil and dupModel == slot1Record.Model and CompanionService.GetSpawnedCount(mockPlayerA) == 1
+		)
+
+		-- 7. Three-slot support
+		CreatureCollectionService.AssignCompanion(mockPlayerA, (m2 :: any).UniqueId, 2, false)
+		CreatureCollectionService.AssignCompanion(mockPlayerA, (m3 :: any).UniqueId, 3, false)
+		check("Three-slot support spawns 3 companions", CompanionService.GetSpawnedCount(mockPlayerA) == 3)
+
+		-- 10. Replacement cleanup
+		local oldModel = CompanionService.GetSpawnedCompanions(mockPlayerA)[1].Model
+		CreatureCollectionService.AssignCompanion(mockPlayerA, (m4 :: any).UniqueId, 1, true)
+		local newRecord = CompanionService.GetSpawnedCompanions(mockPlayerA)[1]
+		check("Replacement destroys old model and spawns new one", oldModel.Parent == nil and newRecord.UniqueId == (m4 :: any).UniqueId)
+
+		-- 9. Unassignment cleanup
+		CreatureCollectionService.UnassignCompanion(mockPlayerA, 2)
+		check("Unassignment removes model (count = 2)", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
+
+		-- 5. Missing template handling (Dewdrop has no model)
+		CreatureCollectionService.AssignCompanion(mockPlayerA, (dew :: any).UniqueId, 2, false)
+		check("Missing template skips visual spawn without crashing", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
+		check("Missing template preserves assignment in profile", profileA.ActiveCompanionSlots[2] == (dew :: any).UniqueId)
+
+		-- 11. Player respawn handling (no duplicates)
+		CompanionService.RepositionPlayerCompanions(mockPlayerA)
+		check("Respawn reposition preserves count without duplicates", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
+
+		-- 13. Multiple-player isolation
+		CreatureCollectionService.AssignCompanion(mockPlayerB, (b1 :: any).UniqueId, 1, false)
+		check("Player B spawns independently", CompanionService.GetSpawnedCount(mockPlayerB) == 1)
+
+		-- 12. Player removal cleanup
+		CompanionService.CleanupPlayer(mockPlayerA)
+		check("CleanupPlayer removes all models for Player A", CompanionService.GetSpawnedCount(mockPlayerA) == 0)
+		check("CleanupPlayer A does not affect Player B", CompanionService.GetSpawnedCount(mockPlayerB) == 1)
+	end)
+
+	CompanionService.ResetTestState()
+	CreatureCollectionService.SetCompanionSlotChangedListener(nil)
+	CreatureCollectionService.SetTestProfileResolver(nil)
+	testContainer:Destroy()
+
+	if not okRun then
+		table.insert(failures, string.format("[ERROR] Test runner threw: %s", tostring(errRun)))
+	end
+
+	print(string.format("[Task009_CompanionServiceTests] Passed: %d, Failed: %d", passedCount, #failures))
+	for _, msg in ipairs(failures) do
+		warn(msg)
+	end
+
+	return #failures == 0, failures, passedCount
+end
+
+return Tests
+]]></string>
+        </Properties>
+      </Item>
     </Item>
-    <Item class="Folder" referent="57">
+    <Item class="Folder" referent="60">
       <Properties>
         <string name="Name">WorldAssets</string>
       </Properties>
     </Item>
-    <Item class="Folder" referent="58">
+    <Item class="Folder" referent="61">
       <Properties>
         <string name="Name">Assets</string>
       </Properties>
-      <Item class="Folder" referent="59">
+      <Item class="Folder" referent="62">
         <Properties>
           <string name="Name">Creatures</string>
         </Properties>
-        <Item class="Model" referent="60">
+        <Item class="Model" referent="63">
           <Properties>
             <string name="Name">Mossling</string>
             <BinaryString name="AttributesSerialize">AQAAAA4AAABSQlhfUmVpbXBvcnRJZAIkAAAAZDVmYjk3NGUtYTFlNS00ODczLWE3ZjQtZDY0ZjZiNjkwNzhk</BinaryString>
@@ -6829,7 +7696,7 @@ return Tests
             </Vector3>
             <token name="ModelStreamingMode">0</token>
             <bool name="NeedsPivotMigration">false</bool>
-            <Ref name="PrimaryPart">61</Ref>
+            <Ref name="PrimaryPart">64</Ref>
             <bool name="DefinesCapabilities">false</bool>
             <float name="ScaleFactor">1</float>
             <BinaryString name="SerializedOverrides">
@@ -6855,7 +7722,7 @@ return Tests
               </CFrame>
             </OptionalCoordinateFrame>
           </Properties>
-          <Item class="Model" referent="62">
+          <Item class="Model" referent="65">
             <Properties>
               <string name="Name">Mossling_Root</string>
               <BinaryString name="AttributesSerialize"></BinaryString>
@@ -6887,7 +7754,7 @@ return Tests
               </Vector3>
               <token name="ModelStreamingMode">0</token>
               <bool name="NeedsPivotMigration">false</bool>
-              <Ref name="PrimaryPart">61</Ref>
+              <Ref name="PrimaryPart">64</Ref>
               <bool name="DefinesCapabilities">false</bool>
               <float name="ScaleFactor">1</float>
               <BinaryString name="SerializedOverrides">
@@ -6913,7 +7780,7 @@ return Tests
                 </CFrame>
               </OptionalCoordinateFrame>
             </Properties>
-            <Item class="MeshPart" referent="63">
+            <Item class="MeshPart" referent="66">
               <Properties>
                 <string name="Name">Mossling_Arm_L</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -7055,7 +7922,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="64">
+              <Item class="WeldConstraint" referent="67">
                 <Properties>
                   <string name="Name">Weld_Mossling_Arm_L</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -7074,8 +7941,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">63</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">66</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -7085,7 +7952,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="65">
+            <Item class="MeshPart" referent="68">
               <Properties>
                 <string name="Name">Mossling_Arm_R</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -7227,7 +8094,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="66">
+              <Item class="WeldConstraint" referent="69">
                 <Properties>
                   <string name="Name">Weld_Mossling_Arm_R</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -7246,8 +8113,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">65</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">68</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -7257,7 +8124,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="67">
+            <Item class="MeshPart" referent="70">
               <Properties>
                 <string name="Name">Mossling_Body</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -7399,7 +8266,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="68">
+              <Item class="WeldConstraint" referent="71">
                 <Properties>
                   <string name="Name">Weld_Mossling_Body</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -7418,8 +8285,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">67</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">70</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -7429,7 +8296,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="69">
+            <Item class="MeshPart" referent="72">
               <Properties>
                 <string name="Name">Mossling_Cheek_L</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -7571,7 +8438,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="70">
+              <Item class="WeldConstraint" referent="73">
                 <Properties>
                   <string name="Name">Weld_Mossling_Cheek_L</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -7590,8 +8457,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">69</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">72</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -7601,7 +8468,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="71">
+            <Item class="MeshPart" referent="74">
               <Properties>
                 <string name="Name">Mossling_Cheek_R</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -7743,7 +8610,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="72">
+              <Item class="WeldConstraint" referent="75">
                 <Properties>
                   <string name="Name">Weld_Mossling_Cheek_R</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -7762,8 +8629,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">71</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">74</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -7773,7 +8640,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="73">
+            <Item class="MeshPart" referent="76">
               <Properties>
                 <string name="Name">Mossling_Dewdrop</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -7915,7 +8782,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="74">
+              <Item class="WeldConstraint" referent="77">
                 <Properties>
                   <string name="Name">Weld_Mossling_Dewdrop</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -7934,8 +8801,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">73</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">76</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -7945,7 +8812,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="75">
+            <Item class="MeshPart" referent="78">
               <Properties>
                 <string name="Name">Mossling_EyeHighlight_L</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -8087,7 +8954,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="76">
+              <Item class="WeldConstraint" referent="79">
                 <Properties>
                   <string name="Name">Weld_Mossling_EyeHighlight_L</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -8106,8 +8973,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">75</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">78</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -8117,7 +8984,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="77">
+            <Item class="MeshPart" referent="80">
               <Properties>
                 <string name="Name">Mossling_EyeHighlight_R</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -8259,7 +9126,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="78">
+              <Item class="WeldConstraint" referent="81">
                 <Properties>
                   <string name="Name">Weld_Mossling_EyeHighlight_R</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -8278,8 +9145,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">77</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">80</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -8289,7 +9156,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="79">
+            <Item class="MeshPart" referent="82">
               <Properties>
                 <string name="Name">Mossling_Eye_L</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -8431,7 +9298,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="80">
+              <Item class="WeldConstraint" referent="83">
                 <Properties>
                   <string name="Name">Weld_Mossling_Eye_L</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -8450,8 +9317,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">79</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">82</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -8461,7 +9328,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="81">
+            <Item class="MeshPart" referent="84">
               <Properties>
                 <string name="Name">Mossling_Eye_R</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -8603,7 +9470,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="82">
+              <Item class="WeldConstraint" referent="85">
                 <Properties>
                   <string name="Name">Weld_Mossling_Eye_R</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -8622,8 +9489,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">81</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">84</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -8633,7 +9500,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="83">
+            <Item class="MeshPart" referent="86">
               <Properties>
                 <string name="Name">Mossling_Foot_L</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -8775,7 +9642,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="84">
+              <Item class="WeldConstraint" referent="87">
                 <Properties>
                   <string name="Name">Weld_Mossling_Foot_L</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -8794,8 +9661,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">83</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">86</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -8805,7 +9672,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="85">
+            <Item class="MeshPart" referent="88">
               <Properties>
                 <string name="Name">Mossling_Foot_R</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -8947,7 +9814,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="86">
+              <Item class="WeldConstraint" referent="89">
                 <Properties>
                   <string name="Name">Weld_Mossling_Foot_R</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -8966,8 +9833,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">85</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">88</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -8977,7 +9844,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="87">
+            <Item class="MeshPart" referent="90">
               <Properties>
                 <string name="Name">Mossling_Leaf_L</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -9119,7 +9986,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="88">
+              <Item class="WeldConstraint" referent="91">
                 <Properties>
                   <string name="Name">Weld_Mossling_Leaf_L</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -9138,8 +10005,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">87</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">90</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -9149,7 +10016,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="89">
+            <Item class="MeshPart" referent="92">
               <Properties>
                 <string name="Name">Mossling_Leaf_R</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -9291,7 +10158,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="90">
+              <Item class="WeldConstraint" referent="93">
                 <Properties>
                   <string name="Name">Weld_Mossling_Leaf_R</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -9310,8 +10177,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">89</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">92</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -9321,7 +10188,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="91">
+            <Item class="MeshPart" referent="94">
               <Properties>
                 <string name="Name">Mossling_MossCap</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -9463,7 +10330,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="92">
+              <Item class="WeldConstraint" referent="95">
                 <Properties>
                   <string name="Name">Weld_Mossling_MossCap</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -9482,8 +10349,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">91</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">94</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -9493,7 +10360,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="93">
+            <Item class="MeshPart" referent="96">
               <Properties>
                 <string name="Name">Mossling_MossTufts</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -9635,7 +10502,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="94">
+              <Item class="WeldConstraint" referent="97">
                 <Properties>
                   <string name="Name">Weld_Mossling_MossTufts</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -9654,8 +10521,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">93</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">96</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -9665,7 +10532,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="95">
+            <Item class="MeshPart" referent="98">
               <Properties>
                 <string name="Name">Mossling_Mouth</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -9807,7 +10674,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="96">
+              <Item class="WeldConstraint" referent="99">
                 <Properties>
                   <string name="Name">Weld_Mossling_Mouth</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -9826,8 +10693,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">95</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">98</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -9837,7 +10704,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="MeshPart" referent="97">
+            <Item class="MeshPart" referent="100">
               <Properties>
                 <string name="Name">Mossling_Stem</string>
                 <SharedString name="AeroMeshData">rxNJufX5oaagQE3qNtzJSQ==</SharedString>
@@ -9979,7 +10846,7 @@ return Tests
                 </Vector3>
                 <int name="VertexCount">0</int>
               </Properties>
-              <Item class="WeldConstraint" referent="98">
+              <Item class="WeldConstraint" referent="101">
                 <Properties>
                   <string name="Name">Weld_Mossling_Stem</string>
                   <BinaryString name="AttributesSerialize"></BinaryString>
@@ -9998,8 +10865,8 @@ return Tests
                     <R22>1</R22>
                   </CoordinateFrame>
                   <SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-                  <Ref name="Part0Internal">61</Ref>
-                  <Ref name="Part1Internal">97</Ref>
+                  <Ref name="Part0Internal">64</Ref>
+                  <Ref name="Part1Internal">100</Ref>
                   <bool name="DefinesCapabilities">false</bool>
                   <BinaryString name="SerializedOverrides">
                   </BinaryString>
@@ -10009,7 +10876,7 @@ return Tests
                 </Properties>
               </Item>
             </Item>
-            <Item class="Part" referent="61">
+            <Item class="Part" referent="64">
               <Properties>
                 <string name="Name">RootPart</string>
                 <bool name="Anchored">true</bool>
@@ -10121,25 +10988,25 @@ return Tests
       </Item>
     </Item>
   </Item>
-  <Item class="StarterGui" referent="99">
+  <Item class="StarterGui" referent="102">
     <Properties>
       <string name="Name">StarterGui</string>
     </Properties>
-    <Item class="Folder" referent="100">
+    <Item class="Folder" referent="103">
       <Properties>
         <string name="Name">GameUI</string>
       </Properties>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="101">
+  <Item class="StarterPlayer" referent="104">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="102">
+    <Item class="StarterPlayerScripts" referent="105">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="103">
+      <Item class="LocalScript" referent="106">
         <Properties>
           <string name="Name">ClientBootstrap</string>
           <string name="Source"><![CDATA[--!strict
@@ -10189,11 +11056,11 @@ end
 ]]></string>
         </Properties>
       </Item>
-      <Item class="Folder" referent="104">
+      <Item class="Folder" referent="107">
         <Properties>
           <string name="Name">CollectionUI</string>
         </Properties>
-        <Item class="ModuleScript" referent="105">
+        <Item class="ModuleScript" referent="108">
           <Properties>
             <string name="Name">CollectionController</string>
             <string name="Source"><![CDATA[--!strict
@@ -10857,7 +11724,7 @@ return CollectionController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="106">
+        <Item class="ModuleScript" referent="109">
           <Properties>
             <string name="Name">CollectionNetworkClient</string>
             <string name="Source"><![CDATA[--!strict
@@ -11017,7 +11884,7 @@ return CollectionNetworkClient
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="107">
+        <Item class="ModuleScript" referent="110">
           <Properties>
             <string name="Name">CollectionUIView</string>
             <string name="Source"><![CDATA[--!strict
@@ -11977,11 +12844,11 @@ return CollectionUIView
           </Properties>
         </Item>
       </Item>
-      <Item class="Folder" referent="108">
+      <Item class="Folder" referent="111">
         <Properties>
           <string name="Name">RollUI</string>
         </Properties>
-        <Item class="ModuleScript" referent="109">
+        <Item class="ModuleScript" referent="112">
           <Properties>
             <string name="Name">RollController</string>
             <string name="Source"><![CDATA[--!strict
@@ -12309,7 +13176,7 @@ return RollController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="110">
+        <Item class="ModuleScript" referent="113">
           <Properties>
             <string name="Name">RollNetworkClient</string>
             <string name="Source"><![CDATA[--!strict
@@ -12422,7 +13289,7 @@ return RollNetworkClient
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="111">
+        <Item class="ModuleScript" referent="114">
           <Properties>
             <string name="Name">RollRevealAnimator</string>
             <string name="Source"><![CDATA[--!strict
@@ -12527,7 +13394,7 @@ return RollRevealAnimator
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="112">
+        <Item class="ModuleScript" referent="115">
           <Properties>
             <string name="Name">RollUIView</string>
             <string name="Source"><![CDATA[--!strict
@@ -12933,22 +13800,22 @@ return RollUIView
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="113">
+  <Item class="Workspace" referent="116">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="NeedsPivotMigration">false</bool>
     </Properties>
-    <Item class="Folder" referent="114">
+    <Item class="Folder" referent="117">
       <Properties>
         <string name="Name">EventLocations</string>
       </Properties>
     </Item>
-    <Item class="Folder" referent="115">
+    <Item class="Folder" referent="118">
       <Properties>
         <string name="Name">PlayerPlots</string>
       </Properties>
     </Item>
-    <Item class="Folder" referent="116">
+    <Item class="Folder" referent="119">
       <Properties>
         <string name="Name">World</string>
       </Properties>
