@@ -206,7 +206,10 @@ function InventoryService.AddCreatureInstance(
 		return false, nil, "Player session is not active."
 	end
 
-	local uniqueId = HttpService:GenerateGUID(false)
+	local uniqueId: string
+	repeat
+		uniqueId = HttpService:GenerateGUID(false)
+	until not profile.OwnedCreatures[uniqueId]
 	local instance: Types.CreatureInstance = {
 		UniqueId = uniqueId,
 		DefinitionId = definitionId,

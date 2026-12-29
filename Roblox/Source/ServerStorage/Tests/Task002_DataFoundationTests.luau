@@ -96,6 +96,26 @@ function Tests.RunMockTests(): (boolean, { string })
 		check("Rejects save when lock lost", not staleSave.Success and staleSave.Status == "LOCK_LOST")
 	end
 
+	if loadRecovered.Profile then
+		-- Verify releaseLock=true releases lock so another session can immediately load
+		local releaseSave = ProfileStore.SaveProfile(101, "sess-B", "srv-2", loadRecovered.Profile, true, 2010)
+		check("SaveProfile with releaseLock=true succeeds", releaseSave.Success)
+		local loadAfterRelease = ProfileStore.LoadAndLock(101, "Alice", "sess-C", "srv-3", 2011)
+		check("New session loads immediately after releaseLock=true", loadAfterRelease.Success and loadAfterRelease.Status == "SUCCESS")
+	end
+
+	-- Verify creature & companion preservation in ProfileSchema
+	local creatureProfile = ProfileSchema.CreateDefault(555, "CreatureTester", 1000)
+	creatureProfile.OwnedCreatures["cid-1"] = {
+		UniqueId = "cid-1",
+		DefinitionId = "Mossling",
+		Level = 12,
+		Experience = 340,
+		CreatedAt = 1000,
+	}
+	creatureProfile.ActiveCompanionSlots[1] = "cid-1"
+	check("Profile with valid creature and companion validates", ProfileSchema.ValidateProfile(creatureProfile).Success)
+
 	-- 5. Corrupt DataStore entry preservation
 	rawStorage["Player_202"] = "corrupted_string"
 	local corruptLoad = ProfileStore.LoadAndLock(202, "Bob", "sess-C", "srv-1", 1000)

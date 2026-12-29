@@ -96,7 +96,16 @@ local function saveSessionInternal(session: PlayerSession, releaseLock: boolean)
 		Logger.Info(SCOPE, "Saved profile for %s (%d) [releaseLock=%s].", session.Username, session.UserId, tostring(releaseLock))
 		return true
 	else
-		if releaseLock and session.State == "SAVING" then
+		if result.Status == "LOCK_LOST" then
+			session.State = "CLOSED"
+			if activeSessions[session.UserId] == session then
+				activeSessions[session.UserId] = nil
+			end
+			local player = Players:GetPlayerByUserId(session.UserId)
+			if player then
+				player:Kick("Your session lock was lost to another server. Please rejoin.")
+			end
+		elseif releaseLock and session.State == "SAVING" then
 			session.State = "ACTIVE"
 		end
 		Logger.Error(
@@ -204,12 +213,24 @@ local function onBindToClose()
 		end
 	end
 
+	local function hasInFlightSaves(): boolean
+		if pendingCount > 0 then
+			return true
+		end
+		for _, session in pairs(activeSessions) do
+			if session.IsSaving then
+				return true
+			end
+		end
+		return false
+	end
+
 	local deadline = os.clock() + ProfileConfig.ShutdownSaveTimeoutSeconds
-	while pendingCount > 0 and os.clock() < deadline do
+	while hasInFlightSaves() and os.clock() < deadline do
 		task.wait(0.1)
 	end
 
-	if pendingCount > 0 then
+	if hasInFlightSaves() then
 		Logger.Warn(SCOPE, "Shutdown save timeout reached with %d pending profile(s).", pendingCount)
 	else
 		Logger.Info(SCOPE, "All active profiles saved cleanly before shutdown.")
