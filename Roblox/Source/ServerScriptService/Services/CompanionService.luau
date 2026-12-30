@@ -42,6 +42,8 @@ type PlayerCompanionState = {
 	Folder: Folder,
 	Slots: { [number]: SpawnedCompanionRecord? },
 	CharacterConn: RBXScriptConnection?,
+	SessionRestored: boolean,
+	SessionRestorePending: boolean,
 }
 
 local CompanionService = {
@@ -51,10 +53,12 @@ local CompanionService = {
 local SCOPE = "CompanionService"
 
 local playerStates: { [number]: PlayerCompanionState } = {}
+local testPlayerStates: { [number]: PlayerCompanionState } = {}
 local serviceConnections: { RBXScriptConnection } = {}
 local heartbeatConn: RBXScriptConnection? = nil
 local heartbeatAccumulator = 0
 local missingTemplateWarned: { [string]: boolean } = {}
+local testMissingTemplateWarned: { [string]: boolean } = {}
 
 local testWorldParent: Instance? = nil
 local testTemplateResolver: ((string) -> Model?)? = nil
@@ -67,8 +71,19 @@ function CompanionService.SetTestTemplateResolver(resolver: ((string) -> Model?)
 	testTemplateResolver = resolver
 end
 
-local function getWorldRoot(): Folder
-	if testWorldParent then
+local function isMockPlayer(player: any): boolean
+	return typeof(player) ~= "Instance"
+end
+
+local function getStateMapForPlayer(player: any): { [number]: PlayerCompanionState }
+	if testWorldParent ~= nil and isMockPlayer(player) then
+		return testPlayerStates
+	end
+	return playerStates
+end
+
+local function getWorldRoot(forMockPlayer: boolean?): Folder
+	if forMockPlayer and testWorldParent then
 		local existing = testWorldParent:FindFirstChild(CompanionConfig.RuntimeWorkspaceFolderName)
 		if existing and existing:IsA("Folder") then
 			return existing
@@ -90,8 +105,8 @@ local function getWorldRoot(): Folder
 	return folder
 end
 
-local function resolveTemplate(definitionId: string): Model?
-	if testTemplateResolver then
+local function resolveTemplate(definitionId: string, forMockPlayer: boolean?): Model?
+	if forMockPlayer and testTemplateResolver then
 		return testTemplateResolver(definitionId)
 	end
 
@@ -166,13 +181,13 @@ local function computeFormationTargetCFrame(player: Player, slot: number, rootHa
 	local targetPos = hrp.CFrame:PointToWorldSpace(offset)
 	local hasGroundHit = false
 
-	-- Grounding raycast (only when running in Workspace)
-	if not testWorldParent then
+	-- Grounding raycast (only for real Workspace players)
+	if not isMockPlayer(player) then
 		local rayOrigin = Vector3.new(targetPos.X, hrp.Position.Y + CompanionConfig.GroundRaycastHeightOffset, targetPos.Z)
 		local rayDir = Vector3.new(0, -CompanionConfig.GroundRaycastDistance, 0)
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
-		local filterList: { Instance } = { getWorldRoot() }
+		local filterList: { Instance } = { getWorldRoot(false) }
 		if player.Character then
 			table.insert(filterList, player.Character)
 		end
@@ -201,13 +216,14 @@ local function computeFormationTargetCFrame(player: Player, slot: number, rootHa
 end
 
 local function getOrCreatePlayerState(player: Player): PlayerCompanionState
+	local stateMap = getStateMapForPlayer(player)
 	local userId = player.UserId
-	local state = playerStates[userId]
+	local state = stateMap[userId]
 	if state then
 		return state
 	end
 
-	local worldRoot = getWorldRoot()
+	local worldRoot = getWorldRoot(isMockPlayer(player))
 	local folderName = string.format("Player_%d", userId)
 	local existingFolder = worldRoot:FindFirstChild(folderName)
 	local folder: Folder
@@ -224,13 +240,16 @@ local function getOrCreatePlayerState(player: Player): PlayerCompanionState
 		Folder = folder,
 		Slots = {},
 		CharacterConn = nil,
+		SessionRestored = false,
+		SessionRestorePending = false,
 	}
-	playerStates[userId] = newState
+	stateMap[userId] = newState
 	return newState
 end
 
 function CompanionService.DespawnSlot(player: Player, slot: number): boolean
-	local state = playerStates[player.UserId]
+	local stateMap = getStateMapForPlayer(player)
+	local state = stateMap[player.UserId]
 	if not state then
 		return false
 	end
@@ -298,10 +317,12 @@ function CompanionService.SpawnSlot(player: Player, slot: number): (boolean, Mod
 		CompanionService.DespawnSlot(player, slot)
 	end
 
-	local template = resolveTemplate(def.Id)
+	local isMock = isMockPlayer(player)
+	local template = resolveTemplate(def.Id, isMock)
 	if not template then
-		if not missingTemplateWarned[def.Id] then
-			missingTemplateWarned[def.Id] = true
+		local warnedCache = if isMock then testMissingTemplateWarned else missingTemplateWarned
+		if not warnedCache[def.Id] then
+			warnedCache[def.Id] = true
 			Logger.Warn(SCOPE, "Missing model template for '%s'; skipping visual spawn (assignment preserved).", def.Id)
 		end
 		return false, nil, "MISSING_TEMPLATE"
@@ -355,6 +376,10 @@ function CompanionService.RestorePlayerCompanions(player: Player)
 		return
 	end
 
+	local state = getOrCreatePlayerState(player)
+	state.SessionRestored = true
+	state.SessionRestorePending = false
+
 	for slot = 1, CompanionConfig.MaxActiveCompanions do
 		if activeSlots[slot] ~= nil then
 			CompanionService.SpawnSlot(player, slot)
@@ -365,8 +390,14 @@ function CompanionService.RestorePlayerCompanions(player: Player)
 end
 
 function CompanionService.RepositionPlayerCompanions(player: Player)
-	local state = playerStates[player.UserId]
+	local stateMap = getStateMapForPlayer(player)
+	local state = stateMap[player.UserId]
 	if not state then
+		CompanionService.RestorePlayerCompanions(player)
+		return
+	end
+
+	if not isMockPlayer(player) and not state.SessionRestored and PlayerSessionService.IsSessionActive(player) then
 		CompanionService.RestorePlayerCompanions(player)
 		return
 	end
@@ -383,7 +414,8 @@ function CompanionService.RepositionPlayerCompanions(player: Player)
 end
 
 function CompanionService.CleanupPlayer(player: Player)
-	local state = playerStates[player.UserId]
+	local stateMap = getStateMapForPlayer(player)
+	local state = stateMap[player.UserId]
 	if not state then
 		return
 	end
@@ -401,12 +433,13 @@ function CompanionService.CleanupPlayer(player: Player)
 		state.Folder:Destroy()
 	end
 
-	playerStates[player.UserId] = nil
+	stateMap[player.UserId] = nil
 	Logger.Debug(SCOPE, "Cleaned up companions for %s (%d).", player.Name, player.UserId)
 end
 
 function CompanionService.GetSpawnedCompanions(player: Player): { [number]: SpawnedCompanionRecord }
-	local state = playerStates[player.UserId]
+	local stateMap = getStateMapForPlayer(player)
+	local state = stateMap[player.UserId]
 	if not state then
 		return {}
 	end
@@ -428,7 +461,8 @@ function CompanionService.GetSpawnedCount(player: Player): number
 end
 
 function CompanionService.ResetTestState()
-	for _, state in pairs(playerStates) do
+	-- Only clear isolated testPlayerStates; never touch production playerStates, real Player folders, or production caches.
+	for _, state in pairs(testPlayerStates) do
 		if state.CharacterConn then
 			state.CharacterConn:Disconnect()
 		end
@@ -436,19 +470,19 @@ function CompanionService.ResetTestState()
 			state.Folder:Destroy()
 		end
 	end
-	table.clear(playerStates)
-	table.clear(missingTemplateWarned)
+	table.clear(testPlayerStates)
+	table.clear(testMissingTemplateWarned)
 	testWorldParent = nil
 	testTemplateResolver = nil
 end
 
-local function stepFollowLoop(dt: number)
+local function stepFollowMap(stateMap: { [number]: PlayerCompanionState }, dt: number)
 	local posAlpha = 1 - math.exp(-CompanionConfig.FollowResponsiveness * dt)
 	local vertFallbackAlpha = 1 - math.exp(-CompanionConfig.FallbackVerticalFollowRate * dt)
 	local rotAlpha = 1 - math.exp(-CompanionConfig.TurnResponsiveness * dt)
 	local maxStep = CompanionConfig.MovementSpeed * dt
 
-	for _, state in pairs(playerStates) do
+	for _, state in pairs(stateMap) do
 		local player = state.Player
 		if player.Parent ~= nil then
 			for slot = 1, CompanionConfig.MaxActiveCompanions do
@@ -491,7 +525,7 @@ local function stepFollowLoop(dt: number)
 end
 
 function CompanionService.StepFollowForTest(dt: number)
-	stepFollowLoop(dt)
+	stepFollowMap(testPlayerStates, dt)
 end
 
 local function connectCharacterAdded(player: Player)
@@ -512,26 +546,35 @@ function CompanionService.AttachCharacterLifecycleForTest(player: Player)
 end
 
 local function attachPlayerLifecycle(player: Player)
+	local state = getOrCreatePlayerState(player)
 	connectCharacterAdded(player)
+
+	if state.SessionRestored or state.SessionRestorePending then
+		return
+	end
+	state.SessionRestorePending = true
 
 	task.spawn(function()
 		local elapsed = 0
-		while player.Parent ~= nil and not PlayerSessionService.IsSessionActive(player) do
-			if elapsed >= CompanionConfig.SessionReadyMaxWaitSeconds then
+		while player.Parent ~= nil and playerStates[player.UserId] == state and not state.SessionRestored do
+			if PlayerSessionService.IsSessionActive(player) then
+				CompanionService.RestorePlayerCompanions(player)
 				return
 			end
-			task.wait(CompanionConfig.SessionReadyPollInterval)
-			elapsed += CompanionConfig.SessionReadyPollInterval
-		end
 
-		if player.Parent ~= nil and PlayerSessionService.IsSessionActive(player) then
-			CompanionService.RestorePlayerCompanions(player)
+			local waitInterval = if elapsed < 10
+				then CompanionConfig.SessionReadyPollInterval
+				elseif elapsed < 60 then 1.0
+				else 2.0
+			task.wait(waitInterval)
+			elapsed += waitInterval
 		end
+		state.SessionRestorePending = false
 	end)
 end
 
 function CompanionService:Init()
-	getWorldRoot()
+	getWorldRoot(false)
 	CreatureCollectionService.SetCompanionSlotChangedListener(function(player: Player, slot: number)
 		CompanionService.RefreshSlot(player, slot)
 	end)
@@ -565,7 +608,7 @@ function CompanionService:Start()
 			end
 			local stepDt = heartbeatAccumulator
 			heartbeatAccumulator = 0
-			stepFollowLoop(stepDt)
+			stepFollowMap(playerStates, stepDt)
 		end)
 	end
 

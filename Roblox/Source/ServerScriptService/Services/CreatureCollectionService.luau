@@ -40,25 +40,51 @@ local SCOPE = "CreatureCollectionService"
 local testProfileResolver: ((Player) -> Types.PlayerProfile?)? = nil
 local slotChangedListener: ((Player, number, string?) -> ())? = nil
 
+local function isRealPlayer(player: any): boolean
+	return typeof(player) == "Instance" and player:IsA("Player")
+end
+
 local function resolveProfile(player: Player): Types.PlayerProfile?
+	if isRealPlayer(player) then
+		local prodProfile = PlayerSessionService.GetProfile(player)
+		if prodProfile then
+			return prodProfile
+		end
+		if testProfileResolver then
+			return testProfileResolver(player)
+		end
+		return nil
+	end
 	if testProfileResolver then
 		return testProfileResolver(player)
 	end
-	return PlayerSessionService.GetProfile(player)
+	return nil
 end
 
 local function markDirty(player: Player)
-	if not testProfileResolver then
+	if isRealPlayer(player) then
 		PlayerSessionService.MarkDirty(player)
 	end
+end
+
+function CreatureCollectionService.ShouldMarkDirtyForPlayer(player: Player): boolean
+	return isRealPlayer(player)
 end
 
 function CreatureCollectionService.SetTestProfileResolver(resolver: ((Player) -> Types.PlayerProfile?)?)
 	testProfileResolver = resolver
 end
 
+function CreatureCollectionService.GetTestProfileResolver(): ((Player) -> Types.PlayerProfile?)?
+	return testProfileResolver
+end
+
 function CreatureCollectionService.SetCompanionSlotChangedListener(listener: ((Player, number, string?) -> ())?)
 	slotChangedListener = listener
+end
+
+function CreatureCollectionService.GetCompanionSlotChangedListener(): ((Player, number, string?) -> ())?
+	return slotChangedListener
 end
 
 local function isNonEmptyString(value: any): boolean

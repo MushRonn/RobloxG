@@ -85,19 +85,29 @@ function Tests.RunAll(): (boolean, { string }, number)
 	local profileA = ProfileSchema.CreateDefault(9901, "CompTesterA", 1000)
 	local profileB = ProfileSchema.CreateDefault(9902, "CompTesterB", 1000)
 
+	local prevProfileResolver = CreatureCollectionService.GetTestProfileResolver()
+	local prevSlotListener = CreatureCollectionService.GetCompanionSlotChangedListener()
+
 	CreatureCollectionService.SetTestProfileResolver(function(p: Player)
 		if p == mockPlayerA then
 			return profileA
 		elseif p == mockPlayerB then
 			return profileB
 		end
+		if prevProfileResolver then
+			return prevProfileResolver(p)
+		end
 		return nil
 	end)
 
 	CompanionService.ResetTestState()
 	CompanionService.SetTestWorldParent(testContainer)
-	CreatureCollectionService.SetCompanionSlotChangedListener(function(player: Player, slot: number)
-		CompanionService.RefreshSlot(player, slot)
+	CreatureCollectionService.SetCompanionSlotChangedListener(function(player: Player, slot: number, uniqueId: string?)
+		if typeof(player) ~= "Instance" then
+			CompanionService.RefreshSlot(player, slot)
+		elseif prevSlotListener then
+			prevSlotListener(player, slot, uniqueId)
+		end
 	end)
 
 	local okRun, errRun = pcall(function()
@@ -258,13 +268,23 @@ function Tests.RunAll(): (boolean, { string }, number)
 		local playerBFolder = if activeFolder then activeFolder:FindFirstChild("Player_9902") else nil
 		check("CleanupPlayer removes all models and Player_9901 folder", CompanionService.GetSpawnedCount(mockPlayerA) == 0 and playerAFolder == nil)
 		check("CleanupPlayer A leaves Player B folder and companion intact", CompanionService.GetSpawnedCount(mockPlayerB) == 1 and playerBFolder ~= nil)
+
+		-- Isolation guarantees: mock players never trigger production MarkDirty
+		check("Mock player does not trigger production MarkDirty", not CreatureCollectionService.ShouldMarkDirtyForPlayer(mockPlayerA))
 	end)
 
 	CompanionService.ResetTestState()
-	CreatureCollectionService.SetCompanionSlotChangedListener(nil)
-	CreatureCollectionService.SetTestProfileResolver(nil)
-	charAddedEventA:Destroy()
-	testContainer:Destroy()
+	CreatureCollectionService.SetCompanionSlotChangedListener(prevSlotListener)
+	CreatureCollectionService.SetTestProfileResolver(prevProfileResolver)
+	pcall(function()
+		charAddedEventA:Destroy()
+	end)
+	if testContainer.Parent then
+		testContainer:Destroy()
+	end
+
+	check("Test cleanup restores previous profile resolver", CreatureCollectionService.GetTestProfileResolver() == prevProfileResolver)
+	check("Test cleanup restores previous slot-changed listener", CreatureCollectionService.GetCompanionSlotChangedListener() == prevSlotListener)
 
 	if not okRun then
 		table.insert(failures, string.format("[ERROR] Test runner threw: %s", tostring(errRun)))
