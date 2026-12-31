@@ -69,6 +69,8 @@ function Tests.RunAll(): (boolean, { string }, number)
 	check("Mossling template exists in ServerStorage/Assets/Creatures/Mossling", mosslingTemplate ~= nil and mosslingTemplate:IsA("Model"))
 	local dewTemplate = if creaturesFolder then creaturesFolder:FindFirstChild("Dewdrop") else nil
 	check("Dewdrop template exists in ServerStorage/Assets/Creatures/Dewdrop", dewTemplate ~= nil and dewTemplate:IsA("Model"))
+	local cinTemplate = if creaturesFolder then creaturesFolder:FindFirstChild("Cindervix") else nil
+	check("Cindervix template exists in ServerStorage/Assets/Creatures/Cindervix", cinTemplate ~= nil and cinTemplate:IsA("Model"))
 
 	-- Isolated test world container & mock players
 	local testContainer = Instance.new("Folder")
@@ -290,13 +292,44 @@ function Tests.RunAll(): (boolean, { string }, number)
 		CreatureCollectionService.AssignCompanion(mockPlayerB, (b1 :: any).UniqueId, 1, false)
 		check("Player B spawns independently", CompanionService.GetSpawnedCount(mockPlayerB) == 1)
 
-		-- Missing template handling (Cindervix has no model)
-		local okCin, cin = CreatureCollectionService.AddCreature(mockPlayerB, "Cindervix", { Level = 7 })
-		check("Seeded Cindervix for missing-template test", okCin and cin ~= nil)
+		-- Cindervix template now exists - successful spawn (Fire-type ember fox)
 		CreatureCollectionService.AssignCompanion(mockPlayerB, cin.UniqueId, 2, false)
-		local missingOk, missingModel, missingErr = CompanionService.SpawnSlot(mockPlayerB, 2)
+		local cinRecord = CompanionService.GetSpawnedCompanions(mockPlayerB)[2]
+		check("Cindervix spawns successfully with model", cinRecord ~= nil and cinRecord.DefinitionId == "Cindervix")
+		check("Cindervix record has correct UniqueId", cinRecord ~= nil and cinRecord.UniqueId == cin.UniqueId)
+		check("Cindervix spawned model has RootPart", cinRecord ~= nil and cinRecord.RootPart ~= nil and cinRecord.RootPart:IsA("BasePart"))
+		check("Cindervix RootPart is anchored & non-colliding", cinRecord ~= nil and cinRecord.RootPart.Anchored and not cinRecord.RootPart.CanCollide)
+		check("Cindervix model PrimaryPart is RootPart", cinRecord ~= nil and cinRecord.Model.PrimaryPart == cinRecord.RootPart)
+		local cinVisualCount = 0
+		local cinWeldCount = 0
+		local cinPartsValid = true
+		if cinRecord and cinRecord.Model then
+			for _, desc in ipairs(cinRecord.Model:GetDescendants()) do
+				if desc:IsA("BasePart") and desc ~= cinRecord.RootPart then
+					cinVisualCount += 1
+					if desc.Anchored ~= false or desc.CanCollide ~= false or desc.Massless ~= true then
+						cinPartsValid = false
+					end
+					local weld = desc:FindFirstChild("Weld_" .. desc.Name)
+					if weld and weld:IsA("WeldConstraint") then
+						cinWeldCount += 1
+					end
+				end
+			end
+		end
+		check("Cindervix has visual parts", cinVisualCount > 0)
+		check("Cindervix visual parts non-colliding & massless", cinPartsValid)
+		check("Cindervix visual parts welded to RootPart", cinWeldCount == cinVisualCount)
+		check("Cindervix assignment preserved in profile", profileB.ActiveCompanionSlots[2] == cin.UniqueId)
+		check("Player B now has 2 companions spawned", CompanionService.GetSpawnedCount(mockPlayerB) == 2)
+
+		-- Missing template handling (Pebblin has no model)
+		local okPeb, peb = CreatureCollectionService.AddCreature(mockPlayerB, "Pebblin", { Level = 3 })
+		check("Seeded Pebblin for missing-template test", okPeb and peb ~= nil)
+		CreatureCollectionService.AssignCompanion(mockPlayerB, peb.UniqueId, 3, false)
+		local missingOk, missingModel, missingErr = CompanionService.SpawnSlot(mockPlayerB, 3)
 		check("Missing template skips visual spawn without crashing", not missingOk and missingModel == nil and missingErr == "MISSING_TEMPLATE")
-		check("Missing template preserves assignment in profile", profileB.ActiveCompanionSlots[2] == cin.UniqueId)
+		check("Missing template preserves assignment in profile", profileB.ActiveCompanionSlots[3] == peb.UniqueId)
 
 		CompanionService.CleanupPlayer(mockPlayerA)
 		local activeFolder = testContainer:FindFirstChild(CompanionConfig.RuntimeWorkspaceFolderName)

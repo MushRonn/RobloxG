@@ -15,6 +15,9 @@
           },
           "Dewdrop": {
             "$path": "Assets/Creatures/Dewdrop/Dewdrop.rbxmx"
+          },
+          "Cindervix": {
+            "$path": "Assets/Creatures/Cindervix/Cindervix.rbxmx"
           }
         }
       }
