@@ -293,6 +293,8 @@ function Tests.RunAll(): (boolean, { string }, number)
 		check("Player B spawns independently", CompanionService.GetSpawnedCount(mockPlayerB) == 1)
 
 		-- Cindervix template now exists - successful spawn (Fire-type ember fox)
+		local okCin, cin = CreatureCollectionService.AddCreature(mockPlayerB, "Cindervix", { Level = 7 })
+		check("Seeded Cindervix for spawning test", okCin and cin ~= nil)
 		CreatureCollectionService.AssignCompanion(mockPlayerB, cin.UniqueId, 2, false)
 		local cinRecord = CompanionService.GetSpawnedCompanions(mockPlayerB)[2]
 		check("Cindervix spawns successfully with model", cinRecord ~= nil and cinRecord.DefinitionId == "Cindervix")
