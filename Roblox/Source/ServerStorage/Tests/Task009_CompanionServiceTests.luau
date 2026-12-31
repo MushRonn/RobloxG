@@ -67,6 +67,8 @@ function Tests.RunAll(): (boolean, { string }, number)
 	local creaturesFolder = if assetsFolder then assetsFolder:FindFirstChild("Creatures") else nil
 	local mosslingTemplate = if creaturesFolder then creaturesFolder:FindFirstChild("Mossling") else nil
 	check("Mossling template exists in ServerStorage/Assets/Creatures/Mossling", mosslingTemplate ~= nil and mosslingTemplate:IsA("Model"))
+	local dewTemplate = if creaturesFolder then creaturesFolder:FindFirstChild("Dewdrop") else nil
+	check("Dewdrop template exists in ServerStorage/Assets/Creatures/Dewdrop", dewTemplate ~= nil and dewTemplate:IsA("Model"))
 
 	-- Isolated test world container & mock players
 	local testContainer = Instance.new("Folder")
@@ -253,14 +255,48 @@ function Tests.RunAll(): (boolean, { string }, number)
 		CreatureCollectionService.UnassignCompanion(mockPlayerA, 2)
 		check("Unassignment removes model (count = 2)", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
 
-		-- Missing template handling (Dewdrop has no model)
+		-- Dewdrop template now exists - successful spawn
 		CreatureCollectionService.AssignCompanion(mockPlayerA, (dew :: any).UniqueId, 2, false)
-		check("Missing template skips visual spawn without crashing", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
-		check("Missing template preserves assignment in profile", profileA.ActiveCompanionSlots[2] == (dew :: any).UniqueId)
+		local dewRecord = CompanionService.GetSpawnedCompanions(mockPlayerA)[2]
+		check("Dewdrop spawns successfully with model", dewRecord ~= nil and dewRecord.DefinitionId == "Dewdrop")
+		check("Dewdrop record has correct UniqueId", dewRecord ~= nil and dewRecord.UniqueId == (dew :: any).UniqueId)
+		check("Dewdrop spawned model has RootPart", dewRecord ~= nil and dewRecord.RootPart ~= nil and dewRecord.RootPart:IsA("BasePart"))
+		check("Dewdrop RootPart is anchored & non-colliding", dewRecord ~= nil and dewRecord.RootPart.Anchored and not dewRecord.RootPart.CanCollide)
+		check("Dewdrop model PrimaryPart is RootPart", dewRecord ~= nil and dewRecord.Model.PrimaryPart == dewRecord.RootPart)
+		local dewVisualCount = 0
+		local dewWeldCount = 0
+		local dewPartsValid = true
+		if dewRecord and dewRecord.Model then
+			for _, desc in ipairs(dewRecord.Model:GetDescendants()) do
+				if desc:IsA("BasePart") and desc ~= dewRecord.RootPart then
+					dewVisualCount += 1
+					if desc.Anchored ~= false or desc.CanCollide ~= false or desc.Massless ~= true then
+						dewPartsValid = false
+					end
+					local weld = desc:FindFirstChild("Weld_" .. desc.Name)
+					if weld and weld:IsA("WeldConstraint") then
+						dewWeldCount += 1
+					end
+				end
+			end
+		end
+		check("Dewdrop has visual parts", dewVisualCount > 0)
+		check("Dewdrop visual parts non-colliding & massless", dewPartsValid)
+		check("Dewdrop visual parts welded to RootPart", dewWeldCount == dewVisualCount)
+		check("Dewdrop assignment preserved in profile", profileA.ActiveCompanionSlots[2] == (dew :: any).UniqueId)
+		check("Three companions spawned after Dewdrop added", CompanionService.GetSpawnedCount(mockPlayerA) == 3)
 
 		-- Multiple-player isolation & Player removal cleanup
 		CreatureCollectionService.AssignCompanion(mockPlayerB, (b1 :: any).UniqueId, 1, false)
 		check("Player B spawns independently", CompanionService.GetSpawnedCount(mockPlayerB) == 1)
+
+		-- Missing template handling (Cindervix has no model)
+		local okCin, cin = CreatureCollectionService.AddCreature(mockPlayerB, "Cindervix", { Level = 7 })
+		check("Seeded Cindervix for missing-template test", okCin and cin ~= nil)
+		CreatureCollectionService.AssignCompanion(mockPlayerB, cin.UniqueId, 2, false)
+		local missingOk, missingModel, missingErr = CompanionService.SpawnSlot(mockPlayerB, 2)
+		check("Missing template skips visual spawn without crashing", not missingOk and missingModel == nil and missingErr == "MISSING_TEMPLATE")
+		check("Missing template preserves assignment in profile", profileB.ActiveCompanionSlots[2] == cin.UniqueId)
 
 		CompanionService.CleanupPlayer(mockPlayerA)
 		local activeFolder = testContainer:FindFirstChild(CompanionConfig.RuntimeWorkspaceFolderName)
@@ -295,15 +331,16 @@ function Tests.RunAll(): (boolean, { string }, number)
 		end)
 
 		-- NEW: Session restoration: RestorePlayerCompanions recreates assigned companions
-		-- Player A ActiveCompanionSlots: slot1=m4 (Mossling), slot2=dew (Dewdrop, no template), slot3=m3 (Mossling)
+		-- Player A ActiveCompanionSlots: slot1=m4 (Mossling), slot2=dew (Dewdrop, has template), slot3=m3 (Mossling)
 		CompanionService.RestorePlayerCompanions(mockPlayerA)
 		local restored = CompanionService.GetSpawnedCompanions(mockPlayerA)
 		check("RestorePlayerCompanions spawns Mossling m4 in slot 1",
 			restored[1] ~= nil and restored[1].DefinitionId == "Mossling" and restored[1].UniqueId == (m4 :: any).UniqueId)
-		check("RestorePlayerCompanions skips missing Dewdrop template (slot 2 empty)", restored[2] == nil)
+		check("RestorePlayerCompanions spawns Dewdrop in slot 2",
+			restored[2] ~= nil and restored[2].DefinitionId == "Dewdrop" and restored[2].UniqueId == (dew :: any).UniqueId)
 		check("RestorePlayerCompanions spawns Mossling m3 in slot 3",
 			restored[3] ~= nil and restored[3].DefinitionId == "Mossling" and restored[3].UniqueId == (m3 :: any).UniqueId)
-		check("RestorePlayerCompanions spawns exactly 2 models (Dewdrop skipped)", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
+		check("RestorePlayerCompanions spawns exactly 3 models", CompanionService.GetSpawnedCount(mockPlayerA) == 3)
 		check("Dewdrop assignment preserved in profile", profileA.ActiveCompanionSlots[2] == (dew :: any).UniqueId)
 
 		-- NEW: ResetTestState clears test-only state, not production state
