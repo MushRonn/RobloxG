@@ -1,5 +1,6 @@
 # Roblox Studio exports and local-only files
 *.rbxl
+*.rbxlx
 *.blend1
 *.blend2
 

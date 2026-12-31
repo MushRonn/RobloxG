@@ -338,7 +338,7 @@ function Tests.RunAll(): (boolean, { string }, number)
 		local playerAFolder = if activeFolder then activeFolder:FindFirstChild("Player_9901") else nil
 		local playerBFolder = if activeFolder then activeFolder:FindFirstChild("Player_9902") else nil
 		check("CleanupPlayer removes all models and Player_9901 folder", CompanionService.GetSpawnedCount(mockPlayerA) == 0 and playerAFolder == nil)
-		check("CleanupPlayer A leaves Player B folder and companion intact", CompanionService.GetSpawnedCount(mockPlayerB) == 1 and playerBFolder ~= nil)
+		check("CleanupPlayer A leaves Player B folder and companions intact", CompanionService.GetSpawnedCount(mockPlayerB) == 2 and playerBFolder ~= nil)
 
 		-- Isolation guarantees: mock players never trigger production MarkDirty
 		check("Mock player does not trigger production MarkDirty", not CreatureCollectionService.ShouldMarkDirtyForPlayer(mockPlayerA))
