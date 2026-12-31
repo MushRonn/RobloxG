@@ -294,10 +294,17 @@ function Tests.RunAll(): (boolean, { string }, number)
 			return nil
 		end)
 
-		-- NEW: Session restoration: RestorePlayerCompanions spawns assigned companions when session is active
-		local preRestoreCount = CompanionService.GetSpawnedCount(mockPlayerA)
+		-- NEW: Session restoration: RestorePlayerCompanions recreates assigned companions
+		-- Player A ActiveCompanionSlots: slot1=m4 (Mossling), slot2=dew (Dewdrop, no template), slot3=m3 (Mossling)
 		CompanionService.RestorePlayerCompanions(mockPlayerA)
-		check("RestorePlayerCompanions spawns assigned companions", CompanionService.GetSpawnedCount(mockPlayerA) >= preRestoreCount)
+		local restored = CompanionService.GetSpawnedCompanions(mockPlayerA)
+		check("RestorePlayerCompanions spawns Mossling m4 in slot 1",
+			restored[1] ~= nil and restored[1].DefinitionId == "Mossling" and restored[1].UniqueId == (m4 :: any).UniqueId)
+		check("RestorePlayerCompanions skips missing Dewdrop template (slot 2 empty)", restored[2] == nil)
+		check("RestorePlayerCompanions spawns Mossling m3 in slot 3",
+			restored[3] ~= nil and restored[3].DefinitionId == "Mossling" and restored[3].UniqueId == (m3 :: any).UniqueId)
+		check("RestorePlayerCompanions spawns exactly 2 models (Dewdrop skipped)", CompanionService.GetSpawnedCount(mockPlayerA) == 2)
+		check("Dewdrop assignment preserved in profile", profileA.ActiveCompanionSlots[2] == (dew :: any).UniqueId)
 
 		-- NEW: ResetTestState clears test-only state, not production state
 		CompanionService.ResetTestState()
@@ -325,7 +332,11 @@ function Tests.RunAll(): (boolean, { string }, number)
 
 	pcall(function()
 		CompanionService.ResetTestState()
+	end)
+	pcall(function()
 		CreatureCollectionService.SetCompanionSlotChangedListener(prevSlotListener)
+	end)
+	pcall(function()
 		CreatureCollectionService.SetTestProfileResolver(prevProfileResolver)
 	end)
 	pcall(function()
