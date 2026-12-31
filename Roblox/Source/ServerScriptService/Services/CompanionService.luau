@@ -330,6 +330,7 @@ function CompanionService.SpawnSlot(player: Player, slot: number): (boolean, Mod
 
 	local clone = template:Clone()
 	clone.Name = string.format("Slot_%d_%s", slot, def.Id)
+	clone:SetAttribute("DefinitionId", def.Id)
 
 	local rootPart = resolveRootPart(clone)
 	if not rootPart then

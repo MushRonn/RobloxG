@@ -15,6 +15,7 @@ local GameConfig = require(Config:WaitForChild("GameConfig"))
 local Logger = require(Utilities:WaitForChild("Logger"))
 local RollController = require(script.Parent:WaitForChild("RollUI"):WaitForChild("RollController"))
 local CollectionController = require(script.Parent:WaitForChild("CollectionUI"):WaitForChild("CollectionController"))
+local CompanionAnimationController = require(script.Parent:WaitForChild("CompanionAnimation"):WaitForChild("CompanionAnimationController"))
 
 local SCOPE = "ClientBootstrap"
 
@@ -23,6 +24,7 @@ Logger.Info(SCOPE, "Client initialized for %s (%s). Starting UI controllers...",
 local ok, err = xpcall(function()
 	RollController.Start()
 	CollectionController.Start()
+	CompanionAnimationController.Start()
 
 	RollController.SetOnRollSuccess(function(result)
 		CollectionController.OnCreatureRolled(result)
@@ -40,5 +42,5 @@ end, debug.traceback)
 if not ok then
 	Logger.Error(SCOPE, "Client UI startup failed:\n%s", tostring(err))
 else
-	Logger.Info(SCOPE, "RollController and CollectionController started successfully.")
+	Logger.Info(SCOPE, "RollController, CollectionController, and CompanionAnimationController started successfully.")
 end
