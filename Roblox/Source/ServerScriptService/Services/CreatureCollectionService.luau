@@ -45,15 +45,20 @@ local function isRealPlayer(player: any): boolean
 end
 
 local function resolveProfile(player: Player): Types.PlayerProfile?
-	-- Mock players use isolated test profiles; real Player instances always use
-	-- the production resolver and are never intercepted by a test resolver.
-	if not isRealPlayer(player) then
+	if isRealPlayer(player) then
+		local prodProfile = PlayerSessionService.GetProfile(player)
+		if prodProfile then
+			return prodProfile
+		end
 		if testProfileResolver then
 			return testProfileResolver(player)
 		end
 		return nil
 	end
-	return PlayerSessionService.GetProfile(player)
+	if testProfileResolver then
+		return testProfileResolver(player)
+	end
+	return nil
 end
 
 local function markDirty(player: Player)
