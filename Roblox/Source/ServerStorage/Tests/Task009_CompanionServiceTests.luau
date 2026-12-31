@@ -212,6 +212,17 @@ function Tests.RunAll(): (boolean, { string }, number)
 			movedDist > 0.05 and movedDist <= (CompanionConfig.MovementSpeed * 0.05 + 0.25)
 		)
 
+		-- Steady-state walking visibility check for Slot 2 (Dewdrop / side-rear slot)
+		for stepIdx = 1, 10 do
+			hrpA.CFrame = CFrame.new(Vector3.new(10, 5, -stepIdx * 0.8)) -- 16 studs/sec walk
+			CompanionService.StepFollowForTest(0.05)
+		end
+		local slot2AfterWalk = all3[2].Model:GetPivot().Position
+		check(
+			"Slot 2 remains within visible camera range while walking forward",
+			(slot2AfterWalk - hrpA.Position).Magnitude <= 6.5
+		)
+
 		-- Respawn repositioning test (distant respawn location without duplicates)
 		hrpA.CFrame = CFrame.new(Vector3.new(120, 12, -80))
 		CompanionService.RepositionPlayerCompanions(mockPlayerA)

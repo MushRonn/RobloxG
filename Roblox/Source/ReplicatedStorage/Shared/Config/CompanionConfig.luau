@@ -19,18 +19,18 @@ local CompanionConfig = {
 	RuntimeWorkspaceFolderName = "ActiveCompanions",
 
 	-- Formation & follow geometry (in studs, relative to player HumanoidRootPart)
-	FollowDistance = 4.5,
-	FormationSpacing = 3.2,
+	FollowDistance = 3.6,
+	FormationSpacing = 3.0,
 	SlotOffsets = {
-		[1] = Vector3.new(0, 0, 4.5),
-		[2] = Vector3.new(-3.2, 0, 5.8),
-		[3] = Vector3.new(3.2, 0, 5.8),
+		[1] = Vector3.new(0, 0, 3.6),
+		[2] = Vector3.new(-3.0, 0, 2.8),
+		[3] = Vector3.new(3.0, 0, 2.8),
 	},
 
 	-- Movement smoothing & responsiveness
-	FollowResponsiveness = 7.0,
-	TurnResponsiveness = 8.0,
-	MovementSpeed = 24.0,
+	FollowResponsiveness = 12.0,
+	TurnResponsiveness = 10.0,
+	MovementSpeed = 28.0,
 	TeleportThreshold = 45.0,
 	IdleStopThreshold = 0.15,
 
