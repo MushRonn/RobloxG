@@ -46,14 +46,9 @@ end
 
 local function resolveProfile(player: Player): Types.PlayerProfile?
 	if isRealPlayer(player) then
-		local prodProfile = PlayerSessionService.GetProfile(player)
-		if prodProfile then
-			return prodProfile
-		end
-		if testProfileResolver then
-			return testProfileResolver(player)
-		end
-		return nil
+		-- Real Roblox Player instances always use the production profile resolver.
+		-- Test resolvers never intercept real players, even while their profile is still loading.
+		return PlayerSessionService.GetProfile(player)
 	end
 	if testProfileResolver then
 		return testProfileResolver(player)

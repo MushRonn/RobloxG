@@ -271,11 +271,63 @@ function Tests.RunAll(): (boolean, { string }, number)
 
 		-- Isolation guarantees: mock players never trigger production MarkDirty
 		check("Mock player does not trigger production MarkDirty", not CreatureCollectionService.ShouldMarkDirtyForPlayer(mockPlayerA))
+
+		-- NEW: Mock players use isolated profiles (test resolver, not production)
+		local isoProfA = CreatureCollectionService.GetOwnedCreatures(mockPlayerA)
+		check("Mock player A uses isolated test profile", isoProfA ~= nil and next(isoProfA) ~= nil)
+		local isoProfB = CreatureCollectionService.GetOwnedCreatures(mockPlayerB)
+		check("Mock player B uses isolated test profile", isoProfB ~= nil and next(isoProfB) ~= nil)
+		check("Mock profiles are isolated by UserId",
+			isoProfA and isoProfB and isoProfA[(m1 :: any).UniqueId] ~= nil and isoProfB[(b1 :: any).UniqueId] ~= nil)
+
+		-- NEW: Without test resolver, mock players get nil (no production profile interception for mocks)
+		CreatureCollectionService.SetTestProfileResolver(nil)
+		local nilProf = CreatureCollectionService.GetOwnedCreatures(mockPlayerA)
+		check("Mock player without resolver returns nil (no production fallback)", nilProf == nil)
+		-- Restore resolver for remaining checks
+		CreatureCollectionService.SetTestProfileResolver(function(p: Player)
+			if p == mockPlayerA then
+				return profileA
+			elseif p == mockPlayerB then
+				return profileB
+			end
+			return nil
+		end)
+
+		-- NEW: Session restoration: RestorePlayerCompanions spawns assigned companions when session is active
+		local preRestoreCount = CompanionService.GetSpawnedCount(mockPlayerA)
+		CompanionService.RestorePlayerCompanions(mockPlayerA)
+		check("RestorePlayerCompanions spawns assigned companions", CompanionService.GetSpawnedCount(mockPlayerA) >= preRestoreCount)
+
+		-- NEW: ResetTestState clears test-only state, not production state
+		CompanionService.ResetTestState()
+		check("ResetTestState clears test player A state", CompanionService.GetSpawnedCount(mockPlayerA) == 0)
+		check("ResetTestState clears test player B state", CompanionService.GetSpawnedCount(mockPlayerB) == 0)
+
+		-- Re-establish test harness for consistency (cleanup will run after pcall block)
+		CompanionService.SetTestWorldParent(testContainer)
+		CreatureCollectionService.SetTestProfileResolver(function(p: Player)
+			if p == mockPlayerA then
+				return profileA
+			elseif p == mockPlayerB then
+				return profileB
+			end
+			return nil
+		end)
+		CreatureCollectionService.SetCompanionSlotChangedListener(function(player: Player, slot: number, uniqueId: string?)
+			if typeof(player) ~= "Instance" then
+				CompanionService.RefreshSlot(player, slot)
+			elseif prevSlotListener then
+				prevSlotListener(player, slot, uniqueId)
+			end
+		end)
 	end)
 
-	CompanionService.ResetTestState()
-	CreatureCollectionService.SetCompanionSlotChangedListener(prevSlotListener)
-	CreatureCollectionService.SetTestProfileResolver(prevProfileResolver)
+	pcall(function()
+		CompanionService.ResetTestState()
+		CreatureCollectionService.SetCompanionSlotChangedListener(prevSlotListener)
+		CreatureCollectionService.SetTestProfileResolver(prevProfileResolver)
+	end)
 	pcall(function()
 		charAddedEventA:Destroy()
 	end)

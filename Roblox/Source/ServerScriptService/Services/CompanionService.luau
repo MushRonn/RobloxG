@@ -556,18 +556,23 @@ local function attachPlayerLifecycle(player: Player)
 
 	task.spawn(function()
 		local elapsed = 0
+		local maxWait = CompanionConfig.SessionReadyMaxWaitSeconds
 		while player.Parent ~= nil and playerStates[player.UserId] == state and not state.SessionRestored do
 			if PlayerSessionService.IsSessionActive(player) then
 				CompanionService.RestorePlayerCompanions(player)
 				return
 			end
 
-			local waitInterval = if elapsed < 10
-				then CompanionConfig.SessionReadyPollInterval
-				elseif elapsed < 60 then 1.0
-				else 2.0
-			task.wait(waitInterval)
-			elapsed += waitInterval
+			if elapsed < maxWait then
+				task.wait(CompanionConfig.SessionReadyPollInterval)
+				elapsed += CompanionConfig.SessionReadyPollInterval
+			else
+				-- After max wait, slow-poll to avoid uncontrolled fast polling.
+				-- Restoration is never permanently abandoned; the loop continues
+				-- until the player leaves, the session becomes active, or state is replaced.
+				task.wait(5.0)
+				elapsed += 5.0
+			end
 		end
 		state.SessionRestorePending = false
 	end)
