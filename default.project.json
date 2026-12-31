@@ -12,6 +12,9 @@
           "$className": "Folder",
           "Mossling": {
             "$path": "Assets/Creatures/Mossling/Mossling.rbxm"
+          },
+          "Dewdrop": {
+            "$path": "Assets/Creatures/Dewdrop/Dewdrop.rbxmx"
           }
         }
       }
