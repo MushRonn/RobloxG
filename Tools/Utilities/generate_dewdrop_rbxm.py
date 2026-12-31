@@ -292,18 +292,16 @@ weld_mouth = weld(next_ref(), 'Weld_Dewdrop_Mouth', root_ref, mouth_ref)
 # Dewdrop_Root model
 root_children = (
     item('Part', root_ref, root_props) +
-    item('Part', body_ref, body_props) +
-    item('Part', crest_ref, crest_props) +
-    item('Part', orb_ref, orb_props) +
-    item('Part', finl_ref, finl_props) +
-    item('Part', finr_ref, finr_props) +
-    item('Part', eyel_ref, eyel_props) +
-    item('Part', eyer_ref, eyer_props) +
-    item('Part', hil_ref, hil_props) +
-    item('Part', hir_ref, hir_props) +
-    item('Part', mouth_ref, mouth_props) +
-    weld_body + weld_crest + weld_orb + weld_fin_l + weld_fin_r +
-    weld_eye_l + weld_eye_r + weld_hi_l + weld_hi_r + weld_mouth
+    item('Part', body_ref, body_props, weld_body) +
+    item('Part', crest_ref, crest_props, weld_crest) +
+    item('Part', orb_ref, orb_props, weld_orb) +
+    item('Part', finl_ref, finl_props, weld_fin_l) +
+    item('Part', finr_ref, finr_props, weld_fin_r) +
+    item('Part', eyel_ref, eyel_props, weld_eye_l) +
+    item('Part', eyer_ref, eyer_props, weld_eye_r) +
+    item('Part', hil_ref, hil_props, weld_hi_l) +
+    item('Part', hir_ref, hir_props, weld_hi_r) +
+    item('Part', mouth_ref, mouth_props, weld_mouth)
 )
 
 dewdrop_root_ref = next_ref()
